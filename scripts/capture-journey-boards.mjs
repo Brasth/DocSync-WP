@@ -27,6 +27,7 @@ export const boards = [
   { slug: 'main', file: 'Main.dc.html', width: 1280, height: 916 },
   { slug: 'folders', file: 'Folders.dc.html', width: 1280, height: 900 },
   { slug: 'folder-detail', file: 'Folder-Detail.dc.html', width: 1280, height: 900 },
+  { slug: 'folder-settings', file: 'Folder-Settings.dc.html', width: 1280, height: 1100 },
   { slug: 'sources-empty', file: 'Sources-Empty.dc.html', width: 1280, height: 900 },
   { slug: 'sources-loading', file: 'Sources-Loading.dc.html', width: 1280, height: 900 },
   { slug: 'sources-disconnected', file: 'Sources-Disconnected.dc.html', width: 1280, height: 900 },

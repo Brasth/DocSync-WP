@@ -20,6 +20,7 @@ type Props = {
   currentUserId: number;
   onCreateWatch: () => void;
   onManage: (watch: FolderWatchRecord) => void;
+  onSettings: (watch: FolderWatchRecord) => void;
   onPause: (watchId: string) => Promise<void>;
   onResume: (watchId: string) => Promise<void>;
   onScan: (watchId: string) => Promise<void>;
@@ -38,6 +39,7 @@ export const FolderWatchesView = ({
   currentUserId,
   onCreateWatch,
   onManage,
+  onSettings,
   onPause,
   onResume,
   onScan,
@@ -73,6 +75,7 @@ export const FolderWatchesView = ({
     postTypeLabels,
     currentUserId,
     onManage,
+    onSettings,
     onPause: (watchId: string) => void onPause(watchId),
     onResume: (watchId: string) => void onResume(watchId),
     onScan: (watchId: string) => void onScan(watchId),

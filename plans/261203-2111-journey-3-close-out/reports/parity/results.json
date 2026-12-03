@@ -59,6 +59,27 @@
     "bands": []
   },
   {
+    "slug": "folder-settings",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 1100
+    },
+    "differingPixels": 0,
+    "approvedPixels": 249680,
+    "approvedItems": [
+      "17",
+      "15",
+      "16"
+    ],
+    "totalPixels": 1232000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
     "slug": "sources-empty",
     "status": "PASS",
     "crop": {

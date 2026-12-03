@@ -14,6 +14,8 @@ export type FolderWatchTableHandlers = {
   postTypeLabels: Record<string, string>;
   currentUserId: number;
   onManage: (watch: FolderWatchRecord) => void;
+  /** Opens the folder with its settings drawer showing. */
+  onSettings: (watch: FolderWatchRecord) => void;
   onPause: (watchId: string) => void;
   onResume: (watchId: string) => void;
   onScan: (watchId: string) => void;
@@ -121,7 +123,7 @@ export const FolderWatchTable = ({ watches, ...handlers }: FolderWatchTableHandl
             <td className="dsd-cell-actions">
               <FolderWatchRowActions
                 busy={handlers.busy}
-                onManage={() => handlers.onManage(watch)}
+                onManage={() => handlers.onSettings(watch)}
                 onPause={() => handlers.onPause(watch.id)}
                 onResume={() => handlers.onResume(watch.id)}
                 onScan={() => handlers.onScan(watch.id)}

@@ -58,6 +58,16 @@ const boards = [
     height: 844,
     phone: true,
     watch: FIXTURE_WATCH_ID
+  },
+  {
+    file: 'folder-settings.html',
+    slug: 'folder-settings',
+    title: 'Journey 3 fixture · folder-settings',
+    width: 1280,
+    height: 1100,
+    phone: false,
+    watch: FIXTURE_WATCH_ID,
+    settings: true
   }
 ];
 
@@ -328,6 +338,21 @@ const runtimePrelude = `
     driveBrowserScriptUrl: '',
     driveBrowserStyleUrls: []
   };
+
+  // The settings board draws a site that scans daily and can output Elementor layouts.
+  if (globalThis.__JOURNEY3_BOARD__ === 'folder-settings') {
+    Object.assign(globalThis.DocSyncWPAdmin, {
+      syncInterval: 'daily',
+      elementorSyncEnabled: true,
+      elementorAvailable: true,
+      availableLayoutPresets: [
+        { id: 'clean_article', label: 'Clean Article', description: 'Fixture preset' },
+        { id: 'documentation', label: 'Documentation', description: 'Fixture preset' },
+        { id: 'plain_blocks', label: 'Plain Blocks', description: 'Fixture preset' },
+        { id: 'seo_article', label: 'SEO Article', description: 'Fixture preset' }
+      ]
+    });
+  }
 })();
 `;
 
@@ -780,6 +805,13 @@ if (['folder-detail', 'phone-folder'].includes(globalThis.__JOURNEY3_BOARD__)) {
   });
 }
 
+if (globalThis.__JOURNEY3_BOARD__ === 'folder-settings') {
+  // The dialog focuses its first control on open; the board draws no focus ring.
+  whenReady('.dsd-drawer', () => {
+    setTimeout(() => document.activeElement && document.activeElement.blur(), 50);
+  });
+}
+
 if (globalThis.__JOURNEY3_BOARD__ === 'folders') {
   whenReady('button[aria-label="More actions"], button[aria-haspopup="menu"]', (trigger) => {
     trigger.click();
@@ -823,7 +855,7 @@ function htmlFor(board) {
   const chromeClass = board.phone ? 'j3-fixture-chrome j3-fixture-chrome--phone' : 'j3-fixture-chrome j3-fixture-chrome--desktop';
   const shellClass = board.phone ? 'j3-fixture-shell j3-fixture-shell--phone' : 'j3-fixture-shell j3-fixture-shell--desktop';
   const search = board.watch
-    ? `?${FOLDERS_PAGE}&watch=${encodeURIComponent(board.watch)}`
+    ? `?${FOLDERS_PAGE}&watch=${encodeURIComponent(board.watch)}${board.settings ? '&settings=1' : ''}`
     : `?${FOLDERS_PAGE}`;
   const labelStyle = board.phone
     ? 'position:absolute;left:8px;top:8px;z-index:2;font:11px/1.2 ui-sans-serif,system-ui,sans-serif;color:#9ca3af;pointer-events:none;'

@@ -1,0 +1,327 @@
+/* Folder settings drawer. Values come from the Folder settings design board. */
+
+.dsd-drawer__overlay {
+  background: rgba(10, 18, 25, 0.45);
+  inset: 0;
+  position: fixed;
+  z-index: 100000;
+}
+
+.docsync-wp-daily.dsd-drawer {
+  background: #fff;
+  bottom: 0;
+  box-shadow: -16px 0 48px -16px rgba(15, 23, 42, 0.35);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* Positioned in the fixed overlay rather than fixed itself: a second fixed layer shifts native control anti-aliasing. */
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 500px;
+}
+
+.dsd-drawer:focus {
+  outline: none;
+}
+
+.dsd-drawer__head {
+  align-items: center;
+  border-bottom: 1px solid #e5edec;
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 18px 22px 14px;
+}
+
+.dsd-drawer__head h2 {
+  color: #17202a;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+  padding: 0;
+}
+
+.dsd-drawer__sub {
+  color: #646970;
+  font-size: 12px;
+}
+
+.dsd-drawer__close {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #646970;
+  cursor: pointer;
+  flex: none;
+  /* The board leaves this button on the browser's own control font. */
+  font-family: Arial, sans-serif;
+  font-size: 22px;
+  height: 34px;
+  line-height: 1;
+  margin-left: auto;
+  padding: 1px 6px;
+  width: 34px;
+}
+
+.dsd-drawer__close:hover {
+  background: #f0f0f1;
+}
+
+.dsd-drawer__body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 18px 22px;
+}
+
+.dsd-drawer__note {
+  color: #646970;
+  font-size: 12px;
+  margin: 0 0 18px;
+}
+
+.dsd-drawer__sec {
+  border-top: 1px solid #eef0f1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.dsd-drawer__sec:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dsd-drawer__sh {
+  color: #646970;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dsd-drawer__pair {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.dsd-drawer__opt {
+  align-items: flex-start;
+  background: #fff;
+  border: 1px solid #cfded9;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.dsd-drawer__opt.is-on {
+  background: #f3f7fe;
+  border-color: #165dcc;
+  box-shadow: inset 0 0 0 1px #165dcc;
+}
+
+.dsd-drawer__opt input {
+  flex: none;
+  margin: 2px 0 0;
+}
+
+.dsd-drawer__opt b {
+  display: block;
+  font-weight: 600;
+}
+
+.dsd-drawer__opt-detail {
+  color: #646970;
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.dsd-drawer__fixed {
+  align-items: center;
+  background: #f6f7f7;
+  border-radius: 4px;
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.dsd-drawer__fixed svg {
+  flex: none;
+}
+
+.dsd-drawer__check {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+}
+
+.dsd-drawer__check input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.dsd-drawer__hint {
+  color: #646970;
+  font-size: 12px;
+}
+
+.dsd-drawer__seg {
+  background: #f6f7f7;
+  border: 1px solid #cfded9;
+  border-radius: 4px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.dsd-drawer__seg button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #50575e;
+  cursor: pointer;
+  flex: 1;
+  font: inherit;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 1px 6px;
+}
+
+.dsd-drawer__seg button.is-on {
+  background: #12213a;
+  color: #fff;
+}
+
+.dsd-drawer__lbl {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.dsd-drawer__sel {
+  display: flex;
+  position: relative;
+  width: 100%;
+}
+
+.dsd-drawer__sel select {
+  appearance: none;
+  background: #fff;
+  border: 1px solid #cfded9;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #17202a;
+  font: inherit;
+  font-size: 13px;
+  max-width: none;
+  min-height: 38px;
+  padding: 0 36px 0 12px;
+  width: 100%;
+}
+
+.dsd-drawer__sel svg {
+  margin-top: -7px;
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+}
+
+.dsd-drawer__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dsd-drawer__btn {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #cfded9;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #17202a;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+.dsd-drawer__btn:hover {
+  background: #f6f7f7;
+  border-color: #b9cdc7;
+}
+
+.dsd-drawer__btn--small {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.dsd-drawer__btn--danger {
+  color: #b42318;
+}
+
+.dsd-drawer__btn--danger:hover {
+  background: #f8d7da;
+  border-color: #f1b9bd;
+}
+
+.dsd-drawer__btn[disabled],
+.dsd-drawer__seg button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dsd-drawer__btn:focus-visible,
+.dsd-drawer__close:focus-visible,
+.dsd-drawer__seg button:focus-visible,
+.dsd-drawer__sel select:focus-visible,
+.dsd-drawer__opt:focus-within,
+.dsd-drawer__check input:focus-visible,
+.dsd-drawer__sub a:focus-visible {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 3px #165dcc;
+  outline: none;
+}
+
+.dsd-drawer__error {
+  background: #fdf0f1;
+  border-left: 3px solid #b42318;
+  border-radius: 4px;
+  color: #8f1d14;
+  flex: none;
+  font-size: 12px;
+  margin: 0 22px 12px;
+  padding: 10px 12px;
+}
+
+.dsd-drawer__foot {
+  align-items: center;
+  background: #fbfcfc;
+  border-top: 1px solid #e5edec;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 12px 22px;
+}
+
+@media (max-width: 600px) {
+  .docsync-wp-daily.dsd-drawer {
+    width: 100%;
+  }
+
+  .dsd-drawer__pair {
+    grid-template-columns: 1fr;
+  }
+}
