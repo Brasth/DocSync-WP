@@ -27,7 +27,7 @@ const FIXTURE_VERSION = '1.1.3';
 const PLUGIN_URL = `/wp-content/plugins/${PLUGIN_SLUG}`;
 
 /** Frozen scene clock (ms). Relative strings use diffs from this instant. */
-const NOW_MS = Date.parse('2026-10-11T17:00:00.000Z');
+const NOW_MS = Date.parse('2026-10-11T08:30:00.000Z');
 
 const boards = [
   {
@@ -413,9 +413,9 @@ const editorMine = () => [
     postTitle: 'Case study: Q3',
     googleFileId: 'gdoc-case',
     googleTitle: 'Case study: Q3',
-    lastSyncedAt: '',
-    syncStatus: 'linked',
-    displayStatus: 'Linked',
+    lastSyncedAt: hoursAgoIso(200),
+    syncStatus: 'synced',
+    displayStatus: 'Changed',
     syncOwnerUserId: 1,
     ownerId: 1
   }),
@@ -435,7 +435,7 @@ const editorMine = () => [
   baseSource({
     postId: 203,
     postType: 'post',
-    postStatus: 'draft',
+    postStatus: 'publish',
     postTitle: 'Brand voice notes',
     googleFileId: 'gdoc-brand',
     googleTitle: 'Brand voice notes',
@@ -456,9 +456,11 @@ const editorAccessible = () => [
     googleFileId: 'gdoc-pricing',
     googleTitle: 'Pricing sheet',
     lastSyncedAt: hoursAgoIso(16),
-    syncStatus: 'synced',
-    displayStatus: 'Synced',
+    syncStatus: 'error',
+    syncError: 'fixture',
+    displayStatus: 'Error',
     syncOwnerUserId: 7,
+    syncOwnerDisplayName: '[Administrator]',
     ownerId: 7,
     readOnly: true
   }),
@@ -473,6 +475,7 @@ const editorAccessible = () => [
     syncStatus: 'synced',
     displayStatus: 'Synced',
     syncOwnerUserId: 9,
+    syncOwnerDisplayName: 'shawn',
     ownerId: 9,
     readOnly: true
   })
@@ -528,7 +531,7 @@ const summaryFor = (kind, sources) => {
         Linked: editorMine().filter((s) => s.displayStatus === 'Linked').length
       },
       mine: editorMine().length,
-      others: editorAccessible().length,
+      others: 12,
       capped: false
     };
   }
@@ -577,7 +580,8 @@ const workspaceFor = (board, sources) => {
     },
     cronHealth: {
       wpCronDisabled: false,
-      lastRunAt: board === 'sources-empty' || board === 'sources-loading' ? '' : '2026-10-11 15:02:00',
+      lastRunAt: board === 'sources-empty' || board === 'sources-loading' ? '' : '2026-10-11 08:02:00',
+      nextRunAt: board === 'sources-empty' || board === 'sources-loading' ? '' : '2026-10-11T09:00:00+00:00',
       stalled: false
     }
   };
@@ -598,7 +602,7 @@ const accountFor = (board) => {
   if (board === 'sources-editor') {
     return {
       connected: true,
-      googleAccountEmail: 'editor@contoso.com',
+      googleAccountEmail: '[editor@contoso.com]',
       hasRequiredScope: true,
       connectionState: 'connected',
       connectedAt: '2026-09-15T12:00:00.000Z',
@@ -693,6 +697,8 @@ const sourcesForBoard = (board) => {
   if (board === 'sources-disconnected') {
     return mainSources().map((source) => ({
       ...source,
+      folderWatchId: null,
+      lastSyncedAt: source.postId === 102 ? hoursAgoIso(72) : source.lastSyncedAt,
       displayStatus: source.syncOwnerUserId === 1 ? 'Paused' : source.displayStatus,
       syncStatus: source.syncOwnerUserId === 1 && source.syncStatus !== 'syncing' ? 'synced' : source.syncStatus,
       syncProgress: 0
@@ -902,6 +908,20 @@ if (!rootElement) {
 }
 
 createRoot(rootElement).render(createElement(Fragment, null, createElement(SourcesApp)));
+
+if (board === 'main') {
+  const openFirstRowMenu = () => {
+    const trigger = document.querySelector('button[aria-label="More actions"]');
+    if (trigger) {
+      trigger.click();
+      // The board shows a pointer-opened menu: no keyboard focus ring on the first item.
+      setTimeout(() => document.activeElement && document.activeElement.blur(), 50);
+      return;
+    }
+    setTimeout(openFirstRowMenu, 20);
+  };
+  openFirstRowMenu();
+}
 `;
 
 function fixturePlugin() {

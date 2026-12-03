@@ -750,6 +750,32 @@ if (!rootElement) {
 }
 
 createRoot(rootElement).render(createElement(Fragment, null, createElement(FoldersApp)));
+
+// Board states that need a pointer: two selected rows on the detail board, an open row menu on the list.
+const whenReady = (selector, action, tries = 200) => {
+  const found = document.querySelector(selector);
+  if (found) {
+    action(found);
+  } else if (tries > 0) {
+    setTimeout(() => whenReady(selector, action, tries - 1), 20);
+  }
+};
+
+if (['folder-detail', 'phone-folder'].includes(globalThis.__JOURNEY3_BOARD__)) {
+  ['Select Pricing sheet', 'Select Partner contract'].forEach((label) => {
+    whenReady('input[aria-label="' + label + '"]', (input) => {
+      input.click();
+      input.blur();
+    });
+  });
+}
+
+if (globalThis.__JOURNEY3_BOARD__ === 'folders') {
+  whenReady('button[aria-label="More actions"], button[aria-haspopup="menu"]', (trigger) => {
+    trigger.click();
+    setTimeout(() => document.activeElement && document.activeElement.blur(), 50);
+  });
+}
 `;
 
 function fixturePlugin() {
