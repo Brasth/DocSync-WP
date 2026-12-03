@@ -26,6 +26,9 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', nextRunAt = '', p
 
   const capped = summary.capped || summary.truncated;
   const attention = summary.byStatus.Error;
+  const changed = summary.byStatus.Changed;
+  // With nothing failing, Docs edited since their last sync are the next thing to look at.
+  const showChanged = attention === 0 && changed > 0;
   const lastRun = parseTimestamp(lastRunAt);
   const nextRun = parseTimestamp(nextRunAt);
   const healthyNote = sprintf(
@@ -62,7 +65,11 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', nextRunAt = '', p
           <div><div className="dsd-num dsd-stat__value">{formatCount(summary.total, capped)}</div><div className="dsd-stat__label">{__('Linked Docs', TEXT_DOMAIN)}</div></div>
           <div><div className="dsd-num dsd-stat__value dsd-tone-synced">{formatCount(summary.synced, capped)}</div><div className="dsd-stat__label">{__('Synced', TEXT_DOMAIN)}</div></div>
           <div><div className="dsd-num dsd-stat__value dsd-tone-syncing">{formatCount(summary.syncing, capped)}</div><div className="dsd-stat__label">{__('Syncing', TEXT_DOMAIN)}</div></div>
-          <div><div className="dsd-num dsd-stat__value dsd-tone-error">{formatCount(attention, capped)}</div><div className="dsd-stat__label">{__('Needs attention', TEXT_DOMAIN)}</div></div>
+          {showChanged ? (
+            <div><div className="dsd-num dsd-stat__value dsd-tone-changed">{formatCount(changed, capped)}</div><div className="dsd-stat__label">{__('Changed', TEXT_DOMAIN)}</div></div>
+          ) : (
+            <div><div className="dsd-num dsd-stat__value dsd-tone-error">{formatCount(attention, capped)}</div><div className="dsd-stat__label">{__('Needs attention', TEXT_DOMAIN)}</div></div>
+          )}
         </div>
         {lastRun ? (
           <div className="dsd-num dsd-meta">

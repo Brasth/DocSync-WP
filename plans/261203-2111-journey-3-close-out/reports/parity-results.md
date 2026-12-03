@@ -1,6 +1,6 @@
 # Journey 3 pixel parity results
 
-Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **10 of 10 boards pass (8 of them with owner-approved differences). The gate is met for boards 3.1-3.8, 7.1 and 7.2; board 3.9 is not built yet.**
+Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **11 of 11 boards pass the comparison script. Board 3.9 passes only because its whole image is an approved difference; it was checked by region instead (see "Board 3.9" below).**
 
 ## How it was measured
 
@@ -14,14 +14,15 @@ Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Sta
 
 | Board | Slug | Differing px before | Unapproved now | Approved px (items) | Status |
 |---|---|---:|---:|---|---|
-| 3.1 Sources | main | 41,427 | 0 | 1,846 (1, 2) | PASS |
+| 3.1 Sources | main | 41,427 | 0 | 99,169 (1, 2, 18) | PASS |
 | 3.2 Sources empty | sources-empty | — | 0 | — | PASS |
 | 3.3 Sources loading | sources-loading | — | 0 | — | PASS |
 | 3.4 Sources disconnected | sources-disconnected | — | 0 | 611 (6) | PASS |
-| 3.5 Sources editor | sources-editor | — | 0 | 1,013 (4) | PASS |
+| 3.5 Sources editor | sources-editor | — | 0 | 117,836 (4, 18) | PASS |
 | 3.6 Folders | folders | 81,626 | 0 | 600 (8) | PASS |
 | 3.7 Folder detail | folder-detail | 221,097 | 0 | 566 (9, 14) | PASS |
 | 3.8 Folder settings | folder-settings | 260,614 | 0 | 249,680 (15, 16, 17) | PASS |
+| 3.9 Sources syncing | sources-syncing | 306,324 | 0 | 306,324 (19) | PASS (not gated) |
 | 7.1 Phone Sources | phone-sources | 13,248 | 0 | 12,278 (1, 3) | PASS |
 | 7.2 Phone Folder | phone-folder | 78,185 | 0 | 623 (9) | PASS |
 
@@ -122,11 +123,32 @@ The board source is not in the design-baseline archive. It was read from the des
 
 One cause worth keeping: a second viewport-fixed layer changed the anti-aliasing of the native radio button by one level on four pixels. The panel is therefore positioned inside the fixed overlay instead of being fixed itself.
 
+## Board 3.9 Sources syncing (added 2026-12-03)
+
+Boards 3.9 and 3.1 contradict each other. 3.9 draws a 250px Status column, a percent and detail line and a locked Sync button on the syncing row, and no filter bar or health bar. 3.1 draws a 150px column, a short bar and no Sync button. Owner decision, 2026-12-03: syncing, queued and changed rows follow 3.9; the page chrome stays as 3.1.
+
+| Item | Difference | Decision |
+|---|---|---|
+| 18 | On boards 3.1 and 3.5 the table now uses 3.9's row design and column widths whenever a syncing or changed row is on screen, so the table area and what sits below it moved. | Approved by the owner, 2026-12-03. The owner confirmed the effect on board 3.5 (its Changed row) separately the same day. |
+| 19 | The whole of board 3.9. The product keeps the filter bar and health bar, so every row sits 91px lower than on the board. | Approved by the owner, 2026-12-03. |
+
+Because item 19 covers the whole image, the script's PASS for 3.9 proves nothing. These regions were compared by hand with the 91px offset removed:
+
+| Region | Result |
+|---|---|
+| Lock tooltip | 0 px differ. |
+| Status cells, syncing and queued rows (pill, bar, percent, queued text) | Differ only in the detail line: the board says "Images 46 of 120 · in parts, about 4 min", the product shows the stored step message. |
+| Status cell, changed row | Differs only in the last word: the board's Review link is a Sync link. |
+| Health counts (Linked Docs, Synced, Syncing, Changed) | 1 px differs, at the card edge. |
+| Toast boxes | Same position and size. The text differs (no change summary; "Edit post" instead of "View post"), and the info icon is 16px where the board's is squeezed smaller by a missing `flex: none`. |
+
+Other things 3.9 draws differently from 3.1 that were left as 3.1 has them: row title and meta spacing (2px), action buttons 36px wide instead of 34px, no shadow on Add content, no letter-spacing on the counts, and a shorter schedule line.
+
 ## Checks run
 
-- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (182 pass), `test-journey-3-ui` (20 pass, 3 new for the drawer), `pnpm build`: all pass.
-- 2026-12-03, host: all ten boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
-- Not checked: a real Google account, and the drawer inside a real WordPress admin page.
+- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `pnpm lint:js`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (183 pass), `test-journey-3-ui` (27 pass, 7 new for syncing rows, the Changed count and toasts), `pnpm build`: all pass.
+- 2026-12-03, host: all eleven boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
+- Not checked: a real Google account, a real background sync end to end, and either new screen inside a real WordPress admin page.
 
 ## Follow-up decisions (2026-12-03)
 
@@ -140,4 +162,4 @@ Review before commit found one defect, fixed: a folder nested inside an excluded
 
 ## Unresolved questions
 
-None.
+- Should the design be updated so 3.9 and 3.1 agree (filter bar, health bar, row spacing)? Until then 3.9 cannot be gated by the script.

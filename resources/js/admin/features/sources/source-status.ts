@@ -37,6 +37,12 @@ export const sourceDisplayStatus = (source: SourceRecord): SourceDisplayStatus =
   return 'Linked';
 };
 
+/** Shown wherever an action is locked because the row's sync is queued or running. */
+export const syncLockMessage = (): string => __('Locked while this sync runs. It finishes on its own; no need to stay.', TEXT_DOMAIN);
+
+/** A sync that WordPress has accepted but not started yet. */
+export const isQueuedSource = (source: SourceRecord): boolean => source.syncStatus === 'syncing' && source.syncStep === 'queued';
+
 export const displayStatusLabel = (status: SourceDisplayStatus): string => {
   switch (status) {
     case 'Synced':

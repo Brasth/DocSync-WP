@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-03T15:30:09.389Z",
+  "capturedAt": "2026-12-03T15:43:51.245Z",
   "chrome": "Google Chrome 158.0.8127.89",
   "os": "26.5.1",
   "deviceScaleFactor": 1,
@@ -45,6 +45,11 @@
     },
     {
       "slug": "sources-editor",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "sources-syncing",
       "width": 1280,
       "height": 900
     },

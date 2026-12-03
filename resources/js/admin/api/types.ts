@@ -299,6 +299,8 @@ export type SourceRecord = {
   nextSyncAt?: string;
   displayStatus?: SourceDisplayStatus;
   reasonCode?: SourceReasonCode | null;
+  /** Drive modified time seen by the last scan; newer than `googleModifiedTime` on Changed rows. */
+  remoteModifiedTime?: string;
   ownerId?: number;
   /** UI hint for rows owned by someone else; legacy routes still accept explicit consent. */
   readOnly?: boolean;

@@ -3,7 +3,8 @@
     { "item": "1", "reason": "Board counts the Linked doc as Synced (3); product shows 2. Summary number.", "x": 167, "y": 175, "width": 18, "height": 23 },
     { "item": "1", "reason": "Same count: summary bar segment boundaries.", "x": 558, "y": 241, "width": 305, "height": 8 },
     { "item": "1", "reason": "Same count: Synced filter chip number.", "x": 413, "y": 396, "width": 7, "height": 11 },
-    { "item": "2", "reason": "Row 1 action icons sit 1-2px off; the board uses a link there and buttons in other rows.", "x": 973, "y": 494, "width": 98, "height": 35 }
+    { "item": "2", "reason": "Row 1 action icons sit 1-2px off; the board uses a link there and buttons in other rows.", "x": 973, "y": 494, "width": 98, "height": 35 },
+    { "item": "18", "reason": "Owner decision: syncing, queued and changed rows follow the Sources syncing board, which widens the Status column and adds a percent, a detail line and a locked Sync button. The table and the footer below it move.", "x": 20, "y": 437, "width": 1080, "height": 479 }
   ],
   "folders": [
     { "item": "8", "reason": "Board omits \"includes subfolders\" on Client folder C although its own settings board ticks Subfolders; product shows it.", "x": 150, "y": 557, "width": 116, "height": 11 }
@@ -14,7 +15,8 @@
     { "item": "16", "reason": "Settings save as they change, so the footer has one Close button instead of Cancel and Save changes.", "x": 891, "y": 1050, "width": 207, "height": 38 }
   ],
   "sources-editor": [
-    { "item": "4", "reason": "Board placeholder \"[Administrator]\"; product says \"an administrator\".", "x": 227, "y": 167, "width": 562, "height": 13 }
+    { "item": "4", "reason": "Board placeholder \"[Administrator]\"; product says \"an administrator\".", "x": 227, "y": 167, "width": 562, "height": 13 },
+    { "item": "18", "reason": "Owner decision: the Changed row follows the Sources syncing board (wider Status column, edited note and Sync link), so both tables and the note between them move.", "x": 20, "y": 284, "width": 1080, "height": 566 }
   ],
   "sources-disconnected": [
     { "item": "6", "reason": "Board draws an absolute row date; product uses the relative format used everywhere else.", "x": 789, "y": 596, "width": 100, "height": 13 }
@@ -36,5 +38,8 @@
   "phone-folder": [
     { "item": "9", "reason": "Board counts disagree with its own list (\"all 9 Docs\"); product shows the fixture's counts.", "x": 113, "y": 304, "width": 52, "height": 12 },
     { "item": "9", "reason": "Same counts: list header (\"6 Docs\" versus 7).", "x": 27, "y": 356, "width": 119, "height": 10 }
+  ],
+  "sources-syncing": [
+    { "item": "19", "reason": "The board omits the filter bar and health bar that the Sources main board draws, so every row sits 91px higher than in the product, and it draws data the product does not have (page count, time estimate, change summary, Review link). Owner decision: keep the main board's page chrome. The tooltip and the status cells were compared with the 91px offset removed and match; see parity-results.md.", "x": 0, "y": 0, "width": 1120, "height": 900 }
   ]
 }

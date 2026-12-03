@@ -1,17 +1,17 @@
 import { Fragment, createElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import type { SourceDisplayStatus, SourceRecord } from '../../api';
+import type { SourceRecord } from '../../api';
 import type { ContentItem } from '../../api/journey-types';
 import type { SourcesContentRow } from '../../app/use-sources-app';
 import { formatEditedDate } from '../add-content/use-add-content';
-import { ActivityIcon, ChevronRightIcon, EditIcon, SourceRowMenu, SyncIcon, WarningIcon } from './source-row-menu';
+import { ActivityIcon, ChevronRightIcon, EditIcon, SourceRowMenu, WarningIcon } from './source-row-menu';
+import { progressValue, SourceStatusCell, StatusPillView, SyncNowButton } from './source-status-cell';
 import {
-  displayStatusLabel,
   folderDetailUrl,
   formatRelative,
+  isQueuedSource,
   logsUrl,
-  pillModifier,
   postStatusLabel,
   reasonSentence,
   reasonShort,
@@ -44,15 +44,11 @@ export const postLabel = (title: string, postId: number): string => title || spr
 
 const typeLabel = (context: SourceTableContext, postType: string): string => context.postTypeLabels[postType] || postType;
 
-export const StatusPillView = ({ status }: { status: SourceDisplayStatus }): JSX.Element => (
-  <span className={`dsd-pill ${pillModifier(status)}`}><span className="dsd-dot" />{displayStatusLabel(status)}</span>
-);
+export { StatusPillView };
 
 const NeutralPill = ({ label }: { label: string }): JSX.Element => (
   <span className="dsd-pill dsd-pill--neutral"><span className="dsd-dot" />{label}</span>
 );
-
-const progressValue = (source: SourceRecord): number => Math.max(0, Math.min(100, Math.round(source.syncProgress || 0)));
 
 const isWaiting = (source: SourceRecord, context: SourceTableContext): boolean => {
   return context.waitingOwnerId !== null
@@ -77,22 +73,18 @@ const GoogleRowActions = ({ source, mode, context }: { source: SourceRecord; mod
 
   return (
     <div className="dsd-actions">
-      {status !== 'Syncing' ? (
-        <button
-          aria-label={__('Sync now', TEXT_DOMAIN)}
-          className="dsd-ic"
-          disabled={context.busy}
-          onClick={() => context.onSync(source.postId)}
-          type="button"
-        >
-          <SyncIcon />
-        </button>
-      ) : null}
+      <SyncNowButton
+        busy={context.busy}
+        locked={status === 'Syncing'}
+        onSync={() => context.onSync(source.postId)}
+        tipId={`dsd-sync-lock-${source.postId}`}
+      />
       {mode === 'admin' ? (
         <a aria-label={__('View activity', TEXT_DOMAIN)} className="dsd-ic" href={logsUrl(source.postId)}><ActivityIcon /></a>
       ) : null}
       <SourceRowMenu
         disabled={context.busy}
+        locked={status === 'Syncing'}
         onChangeDoc={context.onChangeDoc}
         onDetach={context.onDetach}
         source={source}
@@ -108,11 +100,13 @@ const GoogleRow = ({ row, source, mode, context }: { row: Extract<SourcesContent
   const title = postLabel(source.postTitle, source.postId);
   const folderName = source.folderWatchId ? context.folderNames[source.folderWatchId] || '' : '';
   const docTitle = `${source.googleTitle || source.googleFileId} ↗`;
-  const lastSync = status === 'Syncing' ? '—' : formatRelative(source.lastSyncedAt) ?? __('Never', TEXT_DOMAIN);
+  const lastSync = formatRelative(source.lastSyncedAt) ?? (status === 'Syncing' ? '—' : __('Never', TEXT_DOMAIN));
+  const running = status === 'Syncing' && !isQueuedSource(source) && !waiting;
+  const failed = status === 'Error' && !waiting && mode !== 'readOnly';
 
   return (
     <tr className={waiting ? 'is-waiting' : undefined}>
-      <td className={status === 'Error' && !waiting && mode !== 'readOnly' ? 'is-error-rail' : undefined}>
+      <td className={failed ? 'is-error-rail' : running ? 'is-sync-rail' : undefined}>
         <a className="dsd-row-title" href={source.editUrl}>{title}</a>
         <div className="dsd-row-meta">
           {folderName && source.folderWatchId ? (
@@ -138,12 +132,7 @@ const GoogleRow = ({ row, source, mode, context }: { row: Extract<SourcesContent
           </div>
         ) : null}
       </td>
-      <td>
-        <StatusPillView status={status} />
-        {status === 'Syncing' ? (
-          <div className="dsd-progress"><span style={{ width: `${progressValue(source)}%` }} /></div>
-        ) : null}
-      </td>
+      <SourceStatusCell busy={context.busy} onSync={mode === 'readOnly' || waiting ? undefined : context.onSync} source={source} />
       <td className="dsd-num dsd-cell-muted">{lastSync}</td>
       {waiting ? (
         <td className="dsd-waiting">{__('waiting', TEXT_DOMAIN)}</td>
@@ -212,14 +201,25 @@ type TableProps = {
   wideActions?: boolean;
 };
 
-export const SourcesContentTable = ({ rows, sourceById, mode, context, wideActions = false }: TableProps): JSX.Element => (
+/** Syncing and Changed rows carry a detail line, so the Status column needs room for it. */
+const hasDetailRow = (rows: SourcesContentRow[], sourceById: Map<number, SourceRecord>): boolean => rows.some((row) => {
+  const source = row.kind === 'google' ? sourceById.get(row.postId) : undefined;
+  const status = source ? sourceDisplayStatus(source) : null;
+
+  return status === 'Syncing' || status === 'Changed';
+});
+
+export const SourcesContentTable = ({ rows, sourceById, mode, context, wideActions = false }: TableProps): JSX.Element => {
+  const detailed = hasDetailRow(rows, sourceById);
+
+  return (
   <table className="dsd-tbl">
     <thead>
       <tr>
-        <th style={{ width: '34%' }}>{__('WordPress post', TEXT_DOMAIN)}</th>
+        <th style={{ width: detailed ? '30%' : '34%' }}>{__('WordPress post', TEXT_DOMAIN)}</th>
         <th>{__('Google Doc', TEXT_DOMAIN)}</th>
-        <th style={{ width: '150px' }}>{__('Status', TEXT_DOMAIN)}</th>
-        <th style={{ width: '130px' }}>{__('Last sync', TEXT_DOMAIN)}</th>
+        <th style={{ width: detailed ? '250px' : '150px' }}>{__('Status', TEXT_DOMAIN)}</th>
+        <th style={{ width: detailed ? '110px' : '130px' }}>{__('Last sync', TEXT_DOMAIN)}</th>
         <th style={{ width: wideActions ? '150px' : '120px' }}><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
       </tr>
     </thead>
@@ -235,7 +235,8 @@ export const SourcesContentTable = ({ rows, sourceById, mode, context, wideActio
       })}
     </tbody>
   </table>
-);
+  );
+};
 
 const phoneMeta = (source: SourceRecord, context: SourceTableContext): string => {
   const status = sourceDisplayStatus(source);
@@ -296,7 +297,7 @@ export const SourcesPhoneList = ({ rows, sourceById, context }: Omit<TableProps,
               <span aria-label={sprintf(__('Progress %d%%', TEXT_DOMAIN), progress)} className="dsd-progress"><span style={{ width: `${progress}%` }} /></span>
             ) : null}
           </span>
-          <span className="dsd-phone-row__side"><StatusPillView status={status} /><ChevronRightIcon /></span>
+          <span className="dsd-phone-row__side"><StatusPillView label={isQueuedSource(source) ? __('Queued', TEXT_DOMAIN) : undefined} status={status} /><ChevronRightIcon /></span>
         </a>
       );
     })}

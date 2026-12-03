@@ -32,6 +32,7 @@ export const boards = [
   { slug: 'sources-loading', file: 'Sources-Loading.dc.html', width: 1280, height: 900 },
   { slug: 'sources-disconnected', file: 'Sources-Disconnected.dc.html', width: 1280, height: 900 },
   { slug: 'sources-editor', file: 'Sources-Editor.dc.html', width: 1280, height: 900 },
+  { slug: 'sources-syncing', file: 'Sources-Syncing.dc.html', width: 1280, height: 900 },
   { slug: 'phone-sources', file: 'Phone-Sources.dc.html', width: 390, height: 844 },
   { slug: 'phone-folder', file: 'Phone-Folder.dc.html', width: 390, height: 844 }
 ];

@@ -14,6 +14,7 @@ import { BackgroundSyncPoller } from '../features/post-sync/background-sync-poll
 import { MyAccountPanel } from '../features/sources/my-account-panel';
 import { SourceFilterBar, contentKindMenu } from '../features/sources/source-filter-bar';
 import { SourceHealthSummary, SourcePausedSummary } from '../features/sources/source-health-summary';
+import { SourceToastStack } from '../features/sources/source-toast-stack';
 import { PlusIcon } from '../features/sources/source-row-menu';
 import { SourceScopeFilter } from '../features/sources/source-scope-filter';
 import { sourceDisplayStatus } from '../features/sources/source-status';
@@ -419,6 +420,7 @@ export const SourcesApp = (): JSX.Element => {
         />
       ))}
       {renderBody()}
+      <SourceToastStack onDismiss={app.dismissToast} toasts={app.toasts} />
       {workspace ? (
         <DocSourceModal
           initialIntent={app.sourceIntent}
