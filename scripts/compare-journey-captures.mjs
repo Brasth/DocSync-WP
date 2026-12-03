@@ -7,6 +7,11 @@
  * (desktop: x=160 onward; phone: y=46 onward), compares raw RGB with no
  * tolerance, and writes a diff image plus results.json. Exits 1 when any
  * board differs. No dependencies: PNG decode/encode uses node:zlib.
+ *
+ * Owner-approved differences live in reports/parity/approved-differences.json:
+ *   { "<slug>": [{ "item": "1", "reason": "...", "x": 0, "y": 0, "width": 10, "height": 10 }] }
+ * Rectangles use cropped coordinates. Pixels inside them are reported as
+ * approved, not hidden; any differing pixel outside them still fails the board.
  */
 import { deflateSync, inflateSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +21,22 @@ import { boards } from './capture-journey-boards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outRoot = path.join(root, 'plans/261203-2111-journey-3-close-out/reports/parity');
+
+const approvedFile = path.join(outRoot, 'approved-differences.json');
+const approved = existsSync(approvedFile) ? JSON.parse(readFileSync(approvedFile, 'utf8')) : {};
+
+// A mistyped slug or malformed rectangle would silently approve nothing, so fail early.
+for (const [slug, regions] of Object.entries(approved)) {
+  if (!boards.some((board) => board.slug === slug)) {
+    throw new Error(`approved-differences.json: unknown board "${slug}"`);
+  }
+  for (const region of regions) {
+    const sized = ['x', 'y', 'width', 'height'].every((key) => Number.isInteger(region[key]) && region[key] >= 0);
+    if (!sized || !region.item || !region.reason) {
+      throw new Error(`approved-differences.json: "${slug}" needs item, reason and integer x, y, width, height`);
+    }
+  }
+}
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -154,8 +175,13 @@ export const compareBoard = (board) => {
     };
   }
 
+  const regions = approved[board.slug] || [];
+  const isApproved = (x, y) =>
+    regions.some((region) => x >= region.x && x < region.x + region.width && y >= region.y && y < region.y + region.height);
+
   const diff = Buffer.alloc(crop.width * crop.height * 4);
   let differing = 0;
+  let approvedPixels = 0;
   let maxDelta = 0;
   let top = crop.height;
   let bottom = -1;
@@ -172,7 +198,13 @@ export const compareBoard = (board) => {
         Math.abs(baseline.pixels[a + 2] - candidate.pixels[b + 2])
       );
       const target = (y * crop.width + x) * 4;
-      if (delta > 0) {
+      if (delta > 0 && isApproved(x, y)) {
+        // Approved difference: shown in amber so it stays visible in the diff image.
+        approvedPixels += 1;
+        diff[target] = 217;
+        diff[target + 1] = 119;
+        diff[target + 2] = 6;
+      } else if (delta > 0) {
         differing += 1;
         rowCounts[y] += 1;
         maxDelta = Math.max(maxDelta, delta);
@@ -213,6 +245,8 @@ export const compareBoard = (board) => {
     status: differing === 0 ? 'PASS' : 'FAIL',
     crop,
     differingPixels: differing,
+    approvedPixels,
+    approvedItems: [...new Set(regions.map((region) => region.item))],
     totalPixels: crop.width * crop.height,
     maxChannelDelta: maxDelta,
     bounds: differing ? { top, bottom, left, right } : null,
@@ -227,7 +261,8 @@ const main = () => {
   for (const result of results) {
     const detail =
       result.status === 'FAIL' || result.status === 'PASS'
-        ? `${result.differingPixels} px differ (max delta ${result.maxChannelDelta}), ${result.bands.length} bands`
+        ? `${result.differingPixels} px differ (max delta ${result.maxChannelDelta}), ${result.bands.length} bands` +
+          (result.approvedPixels ? `, ${result.approvedPixels} px approved (items ${result.approvedItems.join(', ')})` : '')
         : JSON.stringify(result);
     console.log(`${result.status.padEnd(13)} ${result.slug.padEnd(22)} ${detail}`);
   }
