@@ -1,6 +1,6 @@
 # Brasth Admin Design Guidelines
 
-Last updated: 2026-10-10
+Last updated: 2026-10-11
 
 ## Purpose
 
@@ -84,19 +84,24 @@ Use this guide for Brasth Document Sync admin UI work. The product direction is 
 - Clear OAuth confirmation requires the exact lowercase `clear`, retains typed text on failure, and keeps imported WordPress content. Tab changes reuse the unsaved-defaults guard.
 - Skip opens Sources without marking activation complete. Pending maintenance must retain a route back to the first import.
 
-## Sources And Logs
+## Sources, Folders, And Logs
 
 - Sources is the post-activation daily workspace and the capability-safe continuation surface for operators who cannot access Setup.
-- Show one role-safe next responsibility from site readiness, personal account state, and accessible-source state. Never expose site credentials, cross-user identity, scheduling, telemetry, or raw errors in this guidance.
-- A compact health summary may show attention, syncing, healthy, and accessible counts. Mark capped totals with `+` and keep category language consistent with the workspace contract.
-- Globally order attention before active syncs and healthy sources so pagination does not hide intervention work.
-- Sources filters act as a command console: search first, post type/status next, actions last.
-- Sources rows show target title, Google Doc, status/progress, last sync, then actions.
+- Daily shell tabs are Sources, Folders, and Activity. Administrators also see Settings. Operators without Setup see **My account**, which is the Sources route with `view=account`. Keep that panel operator-safe: connect, disconnect, and reconnect only. Do not expose Setup credentials, site defaults, telemetry, or cross-user tokens there.
+- Show one role-safe next responsibility from site readiness, personal account state, and accessible-source state. Never expose site credentials, cross-user identity beyond owner-safe labels, telemetry, or raw upstream errors in this guidance.
+- Health summary shows Linked Docs, exact **Synced** display-state count, Syncing, and Needs attention. Keep the older `healthy` meaning (synced or skipped with a retained successful timestamp) for assistive copy. Mark capped totals with `+`. Do not invent schedule catch-up times, disconnect clocks, or prototype Synced arithmetic that conflicts with the API (fixtures keep the truthful Synced count).
+- Filter chips are All, Needs attention, Syncing, and Synced. When one-time imports exist, mixed and one-time views show a Content type control. A closed Google-only view hides that extra select and attaches the accessible content-type menu to the current health chip.
+- Editors without Setup use **My Docs** and read-only **Everyone's** ownership chips. Everyone's shows WordPress-permitted rows owned by others without sync or destructive controls.
+- Status pills use the seven display states (`Synced`, `Syncing`, `Changed`, `Error`, `Linked`, `Paused`, `Excluded`) with safe reason copy. Keep stored `syncStatus` separate. Reconnect banners target the current user's reconnect-required rows only; a valid refresh token after access expiry is still connected.
+- Sources rows show target title, Google/provenance identity, status/progress, last sync, then role-appropriate actions. Read-only Everyone's rows show an owner note instead of sync menus.
+- Folders is the watch management surface. Prefer compact watch rows, per-watch settings that autosave, and busy/read-only locks for non-owners. Inventory selection covers loaded IDs only; never imply select-all over unloaded or capped pages. Selected actions batch up to 50 IDs and report partial outcomes honestly. Stop-watch copy must distinguish keep (drop folder association/watch interval; preserve Google link, owner, post overrides, site interval possibly off) from detach (remove Google link/schedule association; preserve posts, media, revisions).
 - First-source success must offer **Open draft** as primary and Sources as secondary. Failure copy must state content safety, likely recovery owner, and one retry/recovery action.
+- Do not redesign Activity, Setup, Add Content, import, or the post metabox under this daily-work surface.
 - Logs filters use a simple default row and advanced filters in a disclosure.
 - Log summaries appear only when entries exist and use tabular numbers.
 - Warning/error log rows use a left rail plus hover tint.
 - Auto-refresh is an accessible switch with a reduced-motion indicator.
+- Typography stays on the WordPress/system admin stack. Do not load webfonts for these boards.
 
 ## Post Sync Surfaces
 

@@ -1,15 +1,16 @@
 # System Architecture
 
-Last updated: 2026-10-10
+Last updated: 2026-10-11
 
 ## Overview
 
-Brasth Document Sync for Google Docs is a WordPress plugin with four admin surfaces and one shared sync backend:
+Brasth Document Sync for Google Docs is a WordPress plugin with five admin surfaces and one shared sync backend:
 
 - `Brasth Document Sync > Setup` for administrator-only site configuration, activation, and local sync health diagnostics
   - **General** tab: OAuth configuration, sync defaults, and site/account readiness
   - **Sync health** tab: local health checks, activity metrics, and recent event report without Google contact
-- `Brasth Document Sync > Sources` for capability-safe activation continuation and linked source operations
+- `Brasth Document Sync > Sources` for capability-safe activation continuation, mixed Google and one-time content operations, and operator **My account** (`view=account`)
+- `Brasth Document Sync > Folders` for Drive folder-watch management, capped inventory, and selected-member actions
 - `Brasth Document Sync > Logs` for bounded sync diagnostics
 - shared admin feedback dialog for public GitHub issue submission
 - post/page edit meta boxes and list-table actions
@@ -23,12 +24,14 @@ The implemented sync model is one-way Google Docs -> WordPress. Google Docs rema
 flowchart LR
   SetupApp["Setup React app"] --> REST["REST controllers"]
   SourcesApp["Sources submenu React app"] --> REST
+  FoldersApp["Folders submenu React app"] --> REST
   LogsApp["Logs submenu React app"] --> REST
   TargetUI["Post/page edit meta box / list actions"] --> REST
   REST --> Settings["SettingsRepository"]
   REST --> OAuth["GoogleOAuthService + TokenStore"]
   REST --> Docs["DocumentIdParser + DriveClient"]
   REST --> Sources["SourceRepository"]
+  REST --> FolderWatch["FolderWatchService + inventory/actions"]
   REST --> Workspace["WorkspaceController"]
   REST --> Sync["SyncService"]
   REST --> Cron["SyncCron"]
@@ -50,10 +53,12 @@ flowchart LR
   Settings --> Opts["Encrypted site option"]
   Cron --> Sources
   Cron --> Sync
+  Cron --> FolderWatch
   Settings --> Telemetry["TelemetryService + TelemetryCron"]
   Telemetry --> Worker["Brasth telemetry Worker + D1"]
   SetupApp --> Feedback["FeedbackController + FeedbackService"]
   SourcesApp --> Feedback
+  FoldersApp --> Feedback
   LogsApp --> Feedback
   Feedback --> FeedbackWorker["Cloudflare feedback Worker"]
   FeedbackWorker --> Github["GitHub Issues API"]
@@ -117,17 +122,41 @@ REST endpoints:
 - Entry point: `src/Admin/AdminPage.php`
 - Menu slug: `brasth-document-sync-for-google-docs-sources`
 - React mount: `resources/js/admin/entries/sources-entry.tsx`
+- Daily shell tabs: Sources, Folders, Activity; Settings for administrators; **My account** for operators (`view=account` on this same Sources route)
 
 Responsibilities:
 
 - provide safe site/account/first-source guidance to users who can operate at least one enabled target type
-- launch the shared Doc source modal directly for the first accessible source
-- show accessible-source health counts and activation status
-- list linked sources across enabled WordPress targets
-- filter by search, post type, and sync status
-- paginate source results
-- trigger single-source sync and global sync-all-changed actions
+- launch the shared Doc source modal / add-content dialog for new Docs without redesigning those flows
+- show accessible-source health counts and activation status, including additive exact `synced` display-state counts beside unchanged `healthy`
+- list mixed Google-linked posts and completed one-time imports the caller can sync (`GET /content`, helpers in `resources/js/admin/api/sources-api.ts`)
+- filter by search, post type, status chip, content kind (`all` / `google` / `oneTime`), ownership scope (`mine` / `accessible`), and `folderWatchId`
+- paginate results and trigger single-source sync plus global sync-all-changed for owned Google rows
+- decorate Google rows with additive `displayStatus`, `reasonCode`, `ownerId`, and `readOnly` without changing stored `syncStatus`
+- keep Everyone's rows read-only for WordPress-permitted posts owned by others; preserve explicit `transferOwnership` on legacy relink
+- expose operator-safe My account connect/disconnect/reconnect without Setup permissions
 - link directly to source-filtered diagnostic logs
+
+Display-state mapping lives in `src/Sync/SourceDisplayStatus.php`. The seven UI statuses are `Synced`, `Syncing`, `Changed`, `Error`, `Linked`, `Paused`, and `Excluded`. Safe reason codes stay separate from stored error strings. An owner with a stored refresh token and required scope remains locally connected after access-token expiry; reconnect guidance targets that owner's rows only. Journey 3 does not redesign Activity, Setup, Add Content, import, or the post metabox.
+
+### Folders Admin Page
+
+- Entry point: `src/Admin/AdminPage.php`
+- Menu slug: `brasth-document-sync-for-google-docs-folders`
+- React mount: `resources/js/admin/entries/folders-entry.tsx`
+- API helpers: `resources/js/admin/api/folder-watch-api.ts`
+
+Responsibilities:
+
+- list and manage Drive folder watches the current user may operate
+- edit per-watch schedule, post status, layout/Elementor presets, subfolders, and excludes with autosave while busy or non-owner `readOnly` locks mutation
+- show next scan time and WP-Cron stall warnings derived from active watch/site intervals
+- load capped, hierarchical, paged inventory (`GET /folders/{id}/inventory`) without triggering sync
+- run selected-ID retry/sync/exclude actions (`POST /folders/{id}/items/{action}`) for 1–50 loaded file IDs only; no select-all over unloaded rows; retain earlier batch successes after a later transport failure; ignore stale pages after watch or view changes
+- stop a watch with `DELETE /folders/{id}?members=keep|detach`: `keep` clears folder association/watch interval while preserving Google link, owner, post overrides, and site interval (possibly off); `detach` clears Google link and schedule association while preserving posts, media, and revisions
+- keep pause/resume/scan/retry and background import polling on the existing watch routes
+
+Inventory and selected actions are owned by `src/Sync/FolderWatchInventoryService.php` and `src/Sync/FolderWatchSelectedActions.php`. Effective intervals resolve through `src/Sync/SourceScheduleResolver.php` (source override, then watch, then site).
 
 ### Logs Admin Page
 
@@ -194,7 +223,7 @@ REST namespace: `brasth-document-sync-for-google-docs/v1`
 
 Implemented routes:
 
-- `GET /workspace`, returning `canManageSettings`, site connection readiness, capability-filtered available/enabled/creatable post types, safe publishing defaults/preset labels, Elementor availability, an accessible-source summary, and `cronHealth` (`lastRunAt`, `stalled`)
+- `GET /workspace`, returning `canManageSettings`, site connection readiness, capability-filtered available/enabled/creatable post types, safe publishing defaults/preset labels, Elementor availability, an accessible-source summary, optional `folderWatches` summary, and `cronHealth` (`lastRunAt`, `stalled`)
 - `GET /settings`, including presets, telemetry choices, and additive read-only `oauthCredentialsSavedAt`, localized `oauthCredentialsSavedDateLabel`, and `currentUserDisplayName`. Credential timestamps change only when complete normalized credentials really change; legacy/no-op saves preserve the existing null/date, and clearing or incomplete credentials resets it.
 - `GET /settings/connections?page=1&perPage=20`, administrator nonce/capability protected, with `perPage` capped at 50. `SettingsConnectionsController` and `GoogleConnectionDirectory` return aggregate connected/notConnected/reconnectRequired counts and stable, paginated local operator records (`userId`, `displayName`, `state`). Eligibility uses current-site enabled-target capabilities, excluding viewers. Metadata is batched; no live Google request, Google email or token is returned.
 - `GET /settings/health`, administrator nonce/capability protected, returns health snapshot including checks, versions, activity metrics, and recent event report. No Google contact. Activity scans up to 500 accessible sources per user; report includes the latest 20 retained diagnostic events with finite code allowlists. Source retention is 50 events per source. All private/account fields are stripped.
@@ -202,30 +231,34 @@ Implemented routes:
 - `POST /settings`, including `defaultLayoutPreset`, optional `telemetryEnabled`, and optional `telemetryPromptDismissed`
 - `DELETE /settings/oauth-configuration`, clearing the site OAuth client, all stored plugin Google tokens, and sync schedules while retaining sources and WordPress content
 - `GET /oauth/google/url`
-- `GET /oauth/google/account`
+- `GET /oauth/google/account`, including additive local `connectionState` (`connected` / `not_connected` / `reconnect_required`). A stored refresh token with required scope remains `connected` after access-token expiry.
 - `DELETE /oauth/google/account`
 - `GET /oauth/google/callback`
 - `GET /drive/shared-drives` with `page_token` and `page_size` filters
 - `GET /drive/items` with `folder_id`, `drive_id`, `search`, `page_token`, and `page_size` filters
 - `GET /drive/folders/{folderId}/documents` with `drive_id` and `include_subfolders` for a full folder inventory
 - `GET/POST /folders`, `GET/PATCH/DELETE /folders/{id}`, and `POST /folders/{id}/scan|pause|resume|retry` for Drive folder watches
+- `GET /folders/{id}/inventory` with `parent`, `cursor`, `limit`, and optional display `status` for capped hierarchical inventory; never triggers sync
+- `POST /folders/{id}/items/{retry|sync|exclude}` with body `{ selectedIds }` (1–50 loaded Drive file IDs); owner-only mutations; per-ID outcomes
+- `DELETE /folders/{id}?members=keep|detach` to stop a watch and handle members explicitly; omitting `members` keeps the prior delete-and-retain-posts behavior
 - `GET /documents` with `search`, `page_token`, and `page_size` filters
 - `POST /documents/inspect`
-- `GET /sources` with `search`, `post_type`, `status`, `page`, and `per_page` filters
+- `GET /sources` with `search`, `post_type`, `status`, `folder_watch_id`, optional ownership `scope` (`mine` / `accessible`), `page`, and `per_page` filters
 - `POST /sources`, including optional `layoutPreset`, `elementorPreset`, `elementorSync`, and explicit `transferOwnership`
 - `GET /sources/{postId}`
-- `POST /sources/{postId}`, including optional `layoutPreset`, `elementorPreset`, and `elementorSync`
+- `POST /sources/{postId}`, including optional `layoutPreset`, `elementorPreset`, `elementorSync`, and `syncInterval`
 - `DELETE /sources/{postId}`
 - `POST /sources/{postId}/sync`
 - `POST /sources/sync-all`
+- `GET /content` mixed Google and one-time listing, including optional ownership `scope` (`mine` / `accessible`) with the same kind/search/sort behavior as the unscoped listing
 - `GET /sync-log` with `search`, `post_id`, `level`, `status`, `step`, `page`, and `per_page` filters
 - `DELETE /sync-log` with optional `post_id`, returning `{ cleared: number }`
 
-`GET /workspace` is nonce-protected through `canUseAuthenticatedRest()` and uses an explicit safe-field allowlist. It contains no OAuth identifiers/secrets, tokens, Google account/email data, telemetry or schedule configuration, source/post/Google IDs, ownership identity, raw errors, messages, titles, or content. Its source summary includes only enabled targets passing normal per-post source authority, is capped at 500 accessible records, and reports `truncated` when the cap is reached.
+`GET /workspace` is nonce-protected through `canUseAuthenticatedRest()` and uses an explicit safe-field allowlist. It contains no OAuth identifiers/secrets, tokens, Google account/email data, telemetry or schedule configuration, source/post/Google IDs, ownership identity, raw errors, messages, titles, or content. Its source summary includes only enabled targets passing normal per-post source authority, is capped at 500 accessible records, and reports `truncated` / `capped` when the cap is reached.
 
-Workspace source categories are exhaustive: `syncing` is active work; `healthy` is `synced` or `skipped` with a non-empty successful timestamp; every other accessible source is `attention`. `activated` derives from retained successful `lastSyncedAt` history on an accessible source or a folder watch with at least one imported Doc. Later errors change the current health counts without erasing activation. Removing all qualifying accessible sources/watches can make activation false. Account connection alone is not activation.
+Workspace source categories keep prior meaning and add Journey 3 fields: `syncing` is active work; `healthy` remains `synced` or `skipped` with a non-empty successful timestamp; `synced` is the exact count of rows whose display state is Synced; `byStatus` counts all seven display states over the same scanned rows; `mine` / `others` split ownership; every other accessible source still contributes to attention-style UI chips via Error/Paused/etc. `activated` derives from retained successful `lastSyncedAt` history on an accessible source, a folder watch with at least one imported Doc, or a completed add-content import the user can sync. Later errors change the current health counts without erasing activation. Removing all qualifying accessible sources/watches can make activation false. Account connection alone is not activation. Optional `folderWatches` summarizes watch units and document units without inventing schedule catch-up metadata.
 
-Source records include additive live progress fields: `syncProgress` from 0 to 100, `syncStep`, and `syncMessage`. Existing status values and route shapes stay unchanged. Relinking an existing source owned by another operator requires `transferOwnership: true`; an unconfirmed request returns HTTP 409 with `docsync_wp_source_owner_transfer_required`.
+Source records include additive live progress fields: `syncProgress` from 0 to 100, `syncStep`, and `syncMessage`, plus additive `displayStatus`, `reasonCode`, `ownerId`, `readOnly`, and schedule fields (`syncInterval`, `effectiveInterval`, `nextSyncAt`) when present. Existing status values and route shapes stay unchanged. Relinking an existing source owned by another operator requires `transferOwnership: true`; an unconfirmed request returns HTTP 409 with `docsync_wp_source_owner_transfer_required`.
 
 Sync log entries are diagnostic events, not audit records. They store only `eventId`, timestamp, level, target/source titles, status, step, progress, message, error code, sync timestamps, and safe context flags such as lock state, cron-event state, and effective output path labels. Output-path context is limited to validated preset IDs and mode labels: Gutenberg preset, Elementor preset, or legacy Elementor converter.
 
@@ -242,7 +275,7 @@ Common permission model:
 - capability checks for the target post or post type
 - enabled post type gate before source actions
 
-Menu visibility is only discoverability. Setup remains administrator-only; Sources and Logs render for capability-qualified operators. The top-level menu resolves to Sources for non-administrator operators and for administrators with a complete site connection plus at least one accessible source; otherwise it resolves to Setup. Direct Setup, Sources, and Logs URLs remain stable.
+Menu visibility is only discoverability. Setup remains administrator-only; Sources, Folders, and Logs render for capability-qualified operators. The top-level menu resolves to Sources for non-administrator operators and for administrators with a complete site connection plus at least one accessible source; otherwise it resolves to Setup. Direct Setup, Sources, Folders, and Logs URLs remain stable. Operator **My account** reuses the Sources menu slug with `view=account` and does not grant Setup.
 
 ## Data Model
 
