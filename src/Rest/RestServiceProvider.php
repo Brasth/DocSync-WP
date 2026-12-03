@@ -9,7 +9,15 @@ declare(strict_types=1);
 
 namespace DocSyncWP\Rest;
 
+use DocSyncWP\Auth\GoogleConnectionDirectory;
 use DocSyncWP\Journey2ServiceProvider;
+use DocSyncWP\Security\EncryptionService;
+use DocSyncWP\Sync\FolderWatchInventoryService;
+use DocSyncWP\Sync\FolderWatchRepository;
+use DocSyncWP\Sync\FolderWatchSelectedActions;
+use DocSyncWP\Sync\SourceDisplayStatus;
+use DocSyncWP\Sync\SourceRepository;
+use DocSyncWP\Sync\SyncService;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -120,6 +128,7 @@ final class RestServiceProvider {
 		$dependencies = $this->getDependencies();
 
 		$this->document_controller->setSourceRepository( $dependencies['sourceRepository'] );
+		$this->registerDailyWork( $dependencies );
 
 		if ( ! class_exists( Journey2ServiceProvider::class ) ) {
 			return;
@@ -142,6 +151,38 @@ final class RestServiceProvider {
 		if ( null !== $import_provenance ) {
 			$this->workspace_controller->setImportProvenance( $import_provenance );
 		}
+	}
+
+	/**
+	 * Inject the daily-work (Sources, Folders, account) services into existing controllers.
+	 *
+	 * Built once from the shared instances; the connection directory and watch
+	 * repository read the same encrypted user meta and option as the rest of
+	 * the plugin, so constructing them here behaves like Plugin::boot().
+	 *
+	 * @param array<string,object> $dependencies Shared service instances.
+	 */
+	private function registerDailyWork( array $dependencies ): void {
+		$sources      = $dependencies['sourceRepository'] ?? null;
+		$sync_service = $dependencies['syncService'] ?? null;
+		$folder_deps  = $this->folder_watch_controller->getDependencies();
+
+		if ( ! $sources instanceof SourceRepository || ! $sync_service instanceof SyncService ) {
+			return;
+		}
+
+		$connections    = new GoogleConnectionDirectory( new EncryptionService() );
+		$display_status = new SourceDisplayStatus( $sources, $connections );
+
+		$this->source_controller->setDisplayStatus( $display_status );
+		$this->workspace_controller->setDisplayStatus( $display_status );
+		$this->oauth_controller->setConnectionDirectory( $connections );
+		$this->folder_watch_controller->setInventoryService(
+			new FolderWatchInventoryService( $folder_deps['folderWatches'], $folder_deps['folderInventory'], $sources, $display_status )
+		);
+		$this->folder_watch_controller->setSelectedActions(
+			new FolderWatchSelectedActions( $folder_deps['folderWatches'], new FolderWatchRepository(), $folder_deps['folderInventory'], $sources, $sync_service )
+		);
 	}
 
 	/**

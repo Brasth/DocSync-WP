@@ -188,14 +188,33 @@ final class AdminPage {
 			);
 		}
 
+		// Tab visibility: administrators get Settings, everyone else My account.
+		$can_manage_settings = current_user_can( 'manage_options' ) ? '1' : '0';
+
 		?>
 		<div class="wrap docsync-wp-admin-page">
-			<div id="docsync-wp-admin-root" data-view="<?php echo esc_attr( $view ); ?>"></div>
+			<div
+				id="docsync-wp-admin-root"
+				data-view="<?php echo esc_attr( $view ); ?>"
+				data-can-manage-settings="<?php echo esc_attr( $can_manage_settings ); ?>"
+				data-role-label="<?php echo esc_attr( $this->currentRoleLabel() ); ?>"
+			></div>
 			<noscript>
 				<?php esc_html_e( 'Brasth Document Sync requires JavaScript in the WordPress admin.', 'brasth-document-sync-for-google-docs' ); ?>
 			</noscript>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Translated name of the current user's first role, or an empty string.
+	 */
+	private function currentRoleLabel(): string {
+		$roles = (array) wp_get_current_user()->roles;
+		$role  = (string) reset( $roles );
+		$names = wp_roles()->role_names;
+
+		return '' !== $role && isset( $names[ $role ] ) ? translate_user_role( $names[ $role ] ) : '';
 	}
 
 	/**

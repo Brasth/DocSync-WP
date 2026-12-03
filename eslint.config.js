@@ -5,7 +5,13 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['build/**', 'cloudflare/**', 'node_modules/**', 'vendor/**']
+    ignores: [
+      'build/**',
+      'cloudflare/**',
+      'node_modules/**',
+      'vendor/**',
+      'plans/**'
+    ]
   },
   js.configs.recommended,
   {

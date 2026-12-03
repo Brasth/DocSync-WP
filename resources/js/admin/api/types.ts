@@ -66,13 +66,70 @@ export type SettingsConnectionsResponse = {
   total: number;
 };
 
+/** The seven row display states. The stored `syncStatus` enum is separate and unchanged. */
+export type SourceDisplayStatus = 'Synced' | 'Syncing' | 'Changed' | 'Error' | 'Linked' | 'Paused' | 'Excluded';
+
+export const SOURCE_DISPLAY_STATUSES: readonly SourceDisplayStatus[] = [
+  'Synced',
+  'Syncing',
+  'Changed',
+  'Error',
+  'Linked',
+  'Paused',
+  'Excluded'
+];
+
+/** Safe reason codes derived from stored error codes or the sync owner's connection state. */
+export type SourceReasonCode =
+  | 'auth_required'
+  | 'owner_disconnected'
+  | 'permission_denied'
+  | 'not_found'
+  | 'quota'
+  | 'transient'
+  | 'too_large'
+  | 'conversion_failed'
+  | 'wordpress_update_failed'
+  | 'stalled'
+  | 'unknown';
+
+/** `mine`: the user is the Google sync owner. `accessible`: WP-permitted rows owned by others (read-only in the UI). */
+export type OwnershipScope = 'mine' | 'accessible';
+
+export type DisplayStatusCounts = Record<SourceDisplayStatus, number>;
+
 export type WorkspaceSourceSummary = {
   total: number;
   attention: number;
   syncing: number;
+  /** Unchanged meaning: synced or skipped with a recorded sync. Not the same as `synced`. */
   healthy: number;
   activated: boolean;
   truncated: boolean;
+  /** Exact count of rows whose display state is Synced. */
+  synced: number;
+  byStatus: DisplayStatusCounts;
+  mine: number;
+  others: number;
+  /** Every count stopped at the server scan cap. */
+  capped: boolean;
+};
+
+/** Watch records, not Docs. A paused watch is never counted as failed. */
+export type WorkspaceFolderWatchUnits = {
+  total: number;
+  importing: number;
+  watching: number;
+  paused: number;
+  error: number;
+};
+
+/** Docs across the visible watches. */
+export type WorkspaceFolderDocumentUnits = {
+  imported: number;
+  pending: number;
+  failed: number;
+  excluded: number;
 };
 
 export type WorkspaceFolderWatchSummary = {
@@ -81,6 +138,8 @@ export type WorkspaceFolderWatchSummary = {
   attention: number;
   imported: number;
   truncated: boolean;
+  watches: WorkspaceFolderWatchUnits;
+  documents: WorkspaceFolderDocumentUnits;
 };
 
 export type WorkspaceCronHealth = {
@@ -115,6 +174,8 @@ export type GoogleAccount = {
   expiresAt?: number;
   hasRequiredScope: boolean;
   requiredScope?: string;
+  /** Local classification of stored token data; an expired access token with a refresh token is still `connected`. */
+  connectionState?: SettingsConnectionState;
 };
 
 export type DocumentMetadata = {
@@ -228,6 +289,11 @@ export type SourceRecord = {
   syncInterval?: string;
   effectiveInterval?: string;
   nextSyncAt?: string;
+  displayStatus?: SourceDisplayStatus;
+  reasonCode?: SourceReasonCode | null;
+  ownerId?: number;
+  /** UI hint for rows owned by someone else; legacy routes still accept explicit consent. */
+  readOnly?: boolean;
 };
 
 export type FolderWatchStatus = 'importing' | 'watching' | 'paused' | 'error';
@@ -268,13 +334,111 @@ export type FolderWatchRecord = {
   createdAt: string;
 };
 
+export type FolderInventoryFolderNode = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  depth: number;
+};
+
 export type FolderDocumentInventory = {
-  documents: DriveItemSummary[];
+  documents: (DriveItemSummary & { parentFolderId?: string })[];
   folderId: string;
   driveId: string;
   overflow: boolean;
   includeSubfolders: boolean;
   scannedFolderCount: number;
+  folders?: FolderInventoryFolderNode[];
+};
+
+export type FolderInventoryNode = FolderInventoryFolderNode & {
+  /** Loaded Docs directly in this folder. */
+  documentCount: number;
+  /** Loaded Docs in this folder and its walked subfolders. */
+  totalDocumentCount: number;
+  syncedCount: number;
+};
+
+export type FolderInventoryDocument = {
+  fileId: string;
+  folderId: string;
+  folderPath: string;
+  name: string;
+  modifiedTime: string;
+  webViewLink: string;
+  selectable: boolean;
+  status: SourceDisplayStatus;
+  reasonCode: SourceReasonCode | null;
+  /** Linked post fields are null when no post is linked or the viewer cannot edit it. */
+  postId: number | null;
+  postTitle: string | null;
+  postStatus: string | null;
+  postLink: string | null;
+  editUrl: string | null;
+  /** Set only after a successful sync; null means unknown. */
+  lastSyncedAt: string | null;
+  member: boolean;
+};
+
+export type FolderInventoryQuery = {
+  parent?: string;
+  cursor?: string;
+  limit?: number;
+  status?: SourceDisplayStatus;
+};
+
+export type FolderInventoryResponse = {
+  watchId: string;
+  folderId: string;
+  driveId: string;
+  includeSubfolders: boolean;
+  readOnly: boolean;
+  parent: string | null;
+  folders: FolderInventoryNode[];
+  documents: FolderInventoryDocument[];
+  nextCursor: string | null;
+  /** False when Drive had more Docs than the cap or another page remains. */
+  complete: boolean;
+  overflow: boolean;
+  capped: boolean;
+  scannedFolderCount: number;
+  counts: { loaded: number; byStatus: DisplayStatusCounts };
+};
+
+export type FolderSelectedAction = 'retry' | 'sync' | 'exclude';
+
+export type FolderItemOutcome = 'ok' | 'skipped' | 'failed' | 'forbidden' | 'notFound';
+
+export type FolderItemReasonCode =
+  | SourceReasonCode
+  | 'already_queued'
+  | 'already_excluded'
+  | 'excluded'
+  | 'not_failed'
+  | 'not_owner';
+
+export type FolderSelectedActionResult = {
+  fileId: string;
+  outcome: FolderItemOutcome;
+  reasonCode?: FolderItemReasonCode;
+  postId?: number;
+};
+
+export type FolderSelectedActionResponse = {
+  results: FolderSelectedActionResult[];
+  counts: Record<FolderItemOutcome, number>;
+};
+
+/** `keep`: drop only the folder association. `detach`: also stop Google updates. Content is kept in both. */
+export type FolderStopMembers = 'keep' | 'detach';
+
+export type FolderStopResponse = {
+  deleted: boolean;
+  members: FolderStopMembers;
+  memberCount: number;
+  kept: number;
+  detached: number;
+  skipped: number;
 };
 
 export type SyncResult = {
@@ -307,6 +471,7 @@ export type SourceFilters = {
   postType?: string;
   status?: string;
   folderWatchId?: string;
+  scope?: OwnershipScope;
   page?: number;
   perPage?: number;
 };
@@ -427,6 +592,20 @@ const asLayoutPresets = (value: unknown): AvailableLayoutPreset[] => {
 };
 
 const CONNECTION_STATES: readonly SettingsConnectionState[] = ['connected', 'not_connected', 'reconnect_required'];
+
+export const isSourceDisplayStatus = (value: unknown): value is SourceDisplayStatus => {
+  return typeof value === 'string' && SOURCE_DISPLAY_STATUSES.some((status) => status === value);
+};
+
+/** Every display state present, unknown keys dropped, counts floored at zero. */
+export const normalizeDisplayStatusCounts = (raw: unknown): DisplayStatusCounts => {
+  const record = isRecord(raw) ? raw : {};
+
+  return SOURCE_DISPLAY_STATUSES.reduce((counts, status) => {
+    counts[status] = asCount(record[status]);
+    return counts;
+  }, {} as DisplayStatusCounts);
+};
 
 const isConnectionState = (value: unknown): value is SettingsConnectionState => {
   return typeof value === 'string' && CONNECTION_STATES.some((state) => state === value);

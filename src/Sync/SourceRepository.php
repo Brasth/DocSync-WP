@@ -49,6 +49,10 @@ final class SourceRepository {
 	public const META_LAYOUT_PRESET    = '_docsync_wp_layout_preset';
 	public const META_LAYOUT_HASH      = '_docsync_wp_last_layout_fingerprint';
 	public const META_FOLDER_WATCH_ID  = '_docsync_wp_folder_watch_id';
+	public const META_REMOTE_MODIFIED  = '_docsync_wp_google_remote_modified_time';
+
+	public const SCOPE_MINE       = 'mine';
+	public const SCOPE_ACCESSIBLE = 'accessible';
 
 	private const EXPORT_FORMAT_HTML_ZIP = 'html_zip';
 	private const STATUS_SYNCING         = 'syncing';
@@ -482,9 +486,10 @@ final class SourceRepository {
 	 * @param string            $search          Search term.
 	 * @param string            $status          Sync status.
 	 * @param string            $folder_watch_id Optional folder watch ID.
+	 * @param string            $scope           Optional `mine` (sync owner is the user) or `accessible` (owned by others); empty keeps every permitted row.
 	 * @return array{sources:array<int,array<string,mixed>>,has_more:bool,page:int,per_page:int}
 	 */
-	public function listSourcesPage( array $post_types, int $user_id, int $limit = 100, int $page = 1, string $search = '', string $status = '', string $folder_watch_id = '' ): array {
+	public function listSourcesPage( array $post_types, int $user_id, int $limit = 100, int $page = 1, string $search = '', string $status = '', string $folder_watch_id = '', string $scope = '' ): array {
 		$post_types = array_values(
 			array_filter(
 				array_map( 'sanitize_key', $post_types ),
@@ -588,7 +593,7 @@ final class SourceRepository {
 
 					$source = $this->formatSource( $post_id );
 
-					if ( null === $source ) {
+					if ( null === $source || ! $this->sourceMatchesScope( $source, $user_id, $scope ) ) {
 						continue;
 					}
 
@@ -668,6 +673,31 @@ final class SourceRepository {
 		);
 
 		return $clauses;
+	}
+
+	/**
+	 * Whether a formatted source belongs to the requested ownership scope.
+	 *
+	 * `mine` means the user is the recorded sync owner; `accessible` means
+	 * another (or no) user is. Both still require the caller's post access,
+	 * which the listing checks first, so the two scopes partition the default list.
+	 *
+	 * @param array<string,mixed> $source  Formatted source.
+	 * @param int                 $user_id User ID.
+	 * @param string              $scope   Scope or empty.
+	 */
+	public function sourceMatchesScope( array $source, int $user_id, string $scope ): bool {
+		$owner = absint( $source['syncOwnerUserId'] ?? 0 );
+
+		if ( self::SCOPE_MINE === $scope ) {
+			return $owner === $user_id;
+		}
+
+		if ( self::SCOPE_ACCESSIBLE === $scope ) {
+			return $owner !== $user_id;
+		}
+
+		return true;
 	}
 
 	/**
@@ -1028,6 +1058,101 @@ final class SourceRepository {
 	}
 
 	/**
+	 * Map Google file IDs to linked post IDs with one bounded query.
+	 *
+	 * Uses the same default ordering as findPostIdByGoogleFileId(), so the
+	 * first post found wins when a file is linked more than once.
+	 *
+	 * @param array<int,string> $file_ids Google Drive file IDs (at most 100 are looked up).
+	 * @return array<string,int> File ID => post ID for linked files only.
+	 */
+	public function findPostIdsByGoogleFileIds( array $file_ids ): array {
+		$file_ids   = array_slice( array_values( array_unique( array_filter( array_map( 'sanitize_text_field', array_map( 'strval', $file_ids ) ) ) ) ), 0, 100 );
+		$post_types = $this->getEnabledPostTypes();
+
+		if ( array() === $file_ids || array() === $post_types ) {
+			return array();
+		}
+
+		$query = new WP_Query(
+			array(
+				'fields'                 => 'ids',
+				'meta_query'             => array(
+					array(
+						'key'     => self::META_FILE_ID,
+						'value'   => $file_ids,
+						'compare' => 'IN',
+					),
+				),
+				'no_found_rows'          => true,
+				'post_status'            => 'any',
+				'post_type'              => $post_types,
+				'posts_per_page'         => 100,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		$map   = array();
+
+		foreach ( $query->posts as $post_id ) {
+			$post_id = absint( $post_id );
+			$file_id = $this->getStringMeta( $post_id, self::META_FILE_ID );
+
+			if ( '' !== $file_id && ! isset( $map[ $file_id ] ) ) {
+				$map[ $file_id ] = $post_id;
+			}
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Remove only the folder-watch association from a post.
+	 *
+	 * Source link, owner, schedule, content, media, and revisions are untouched.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public function clearFolderWatchAssociation( int $post_id ): bool {
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+
+		delete_post_meta( $post_id, self::META_FOLDER_WATCH_ID );
+
+		return ! metadata_exists( 'post', $post_id, self::META_FOLDER_WATCH_ID );
+	}
+
+	/**
+	 * Drive modified time last seen by a folder scan, or '' when never recorded.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public function getRemoteModifiedTime( int $post_id ): string {
+		return $this->getStringMeta( $post_id, self::META_REMOTE_MODIFIED );
+	}
+
+	/**
+	 * Record the Drive modified time a folder scan observed for a linked post.
+	 *
+	 * This is observation only; it never queues a sync.
+	 *
+	 * @param int    $post_id       Post ID.
+	 * @param string $modified_time Drive RFC 3339 modified time.
+	 */
+	public function recordRemoteModifiedTime( int $post_id, string $modified_time ): void {
+		$modified_time = sanitize_text_field( $modified_time );
+
+		if ( $post_id <= 0 || '' === $modified_time || false === strtotime( $modified_time ) ) {
+			return;
+		}
+
+		if ( $this->getStringMeta( $post_id, self::META_REMOTE_MODIFIED ) !== $modified_time ) {
+			update_post_meta( $post_id, self::META_REMOTE_MODIFIED, $modified_time );
+		}
+	}
+
+	/**
 	 * List linked posts that belong to a folder watch.
 	 *
 	 * @param string $watch_id  Watch ID.
@@ -1181,10 +1306,16 @@ final class SourceRepository {
 	 * the same per-post authority used by source operations. This preserves
 	 * custom per-post capability grants without counting inaccessible records.
 	 *
-	 * @param int $user_id User ID.
-	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool}
+	 * `healthy` keeps its meaning (synced or skipped with a recorded sync).
+	 * `mine`/`others` split the same rows by recorded sync owner. When a
+	 * classifier is given, `byStatus` counts its display states over the same
+	 * rows; every count stops at the same cap as `total`.
+	 *
+	 * @param int           $user_id  User ID.
+	 * @param callable|null $classify Optional fn( int $post_id ): ?string display status.
+	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,mine:int,others:int,byStatus:array<string,int>}
 	 */
-	public function getAccessibleSourceSummary( int $user_id ): array {
+	public function getAccessibleSourceSummary( int $user_id, ?callable $classify = null ): array {
 		$summary = array(
 			'total'     => 0,
 			'attention' => 0,
@@ -1192,6 +1323,9 @@ final class SourceRepository {
 			'healthy'   => 0,
 			'activated' => false,
 			'truncated' => false,
+			'mine'      => 0,
+			'others'    => 0,
+			'byStatus'  => array(),
 		);
 
 		foreach ( $this->getEnabledPostTypes() as $post_type ) {
@@ -1238,6 +1372,20 @@ final class SourceRepository {
 					$is_healthy  = in_array( $status, array( 'synced', 'skipped' ), true ) && '' !== $last_synced;
 
 					++$summary['total'];
+
+					if ( absint( get_post_meta( $post_id, self::META_OWNER_USER_ID, true ) ) === $user_id ) {
+						++$summary['mine'];
+					} else {
+						++$summary['others'];
+					}
+
+					if ( null !== $classify ) {
+						$display = $classify( $post_id );
+
+						if ( is_string( $display ) && '' !== $display ) {
+							$summary['byStatus'][ $display ] = ( $summary['byStatus'][ $display ] ?? 0 ) + 1;
+						}
+					}
 
 					// Activation follows first successful sync timestamp, not current health.
 					if ( '' !== $last_synced ) {
@@ -1918,6 +2066,7 @@ final class SourceRepository {
 			self::META_SYNC_UPDATED,
 			self::META_SYNC_ERR_CODE,
 			self::META_SYNC_EVENTS,
+			self::META_REMOTE_MODIFIED,
 		);
 	}
 }

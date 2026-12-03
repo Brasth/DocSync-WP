@@ -14,6 +14,7 @@ use DocSyncWP\Google\DocumentIdParser;
 use DocSyncWP\Sync\Elementor\Preset\ElementorPresetRegistry;
 use DocSyncWP\Sync\Layout\LayoutPresetRegistry;
 use DocSyncWP\Sync\SourceBatchService;
+use DocSyncWP\Sync\SourceDisplayStatus;
 use DocSyncWP\Sync\SourceRepository;
 use DocSyncWP\Sync\SourceScheduleResolver;
 use DocSyncWP\Sync\SyncService;
@@ -82,6 +83,13 @@ final class SourceController {
 	private ?SourceBatchService $source_batch = null;
 
 	/**
+	 * Display-state mapper; listing rows gain `displayStatus` and `reasonCode` once injected.
+	 *
+	 * @var SourceDisplayStatus|null
+	 */
+	private ?SourceDisplayStatus $display_status = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SourceRepository             $source_repository  Source repository.
@@ -126,6 +134,15 @@ final class SourceController {
 	 */
 	public function setSourceBatch( SourceBatchService $source_batch ): void {
 		$this->source_batch = $source_batch;
+	}
+
+	/**
+	 * Inject the display-state mapper used by `GET /sources`.
+	 *
+	 * @param SourceDisplayStatus $display_status Display-state mapper.
+	 */
+	public function setDisplayStatus( SourceDisplayStatus $display_status ): void {
+		$this->display_status = $display_status;
 	}
 
 	/**
@@ -226,6 +243,15 @@ final class SourceController {
 		$search          = sanitize_text_field( (string) $request->get_param( 'search' ) );
 		$status          = sanitize_key( (string) $request->get_param( 'status' ) );
 		$folder_watch_id = sanitize_key( (string) $request->get_param( 'folder_watch_id' ) );
+		$scope           = $request->get_param( 'scope' );
+
+		if ( null !== $scope && '' !== $scope && ! in_array( $scope, array( SourceRepository::SCOPE_MINE, SourceRepository::SCOPE_ACCESSIBLE ), true ) ) {
+			return new WP_Error(
+				'docsync_wp_invalid_source_scope',
+				__( 'Brasth Document Sync received an unsupported source scope filter.', 'brasth-document-sync-for-google-docs' ),
+				array( 'status' => 400 )
+			);
+		}
 
 		if ( '' !== $status && ! in_array( $status, $this->sourceStatuses(), true ) ) {
 			return new WP_Error(
@@ -257,7 +283,15 @@ final class SourceController {
 		$per_page = $this->clampPositiveInt( $request->get_param( 'per_page' ), self::MAX_PAGE_SIZE, self::MAX_PAGE_SIZE );
 		$page     = $this->clampPositiveInt( $request->get_param( 'page' ), 1, PHP_INT_MAX );
 
-		return rest_ensure_response( $this->source_repository->listSourcesPage( $post_types, $user_id, $per_page, $page, $search, $status, $folder_watch_id ) );
+		$listing = $this->source_repository->listSourcesPage( $post_types, $user_id, $per_page, $page, $search, $status, $folder_watch_id, (string) $scope );
+
+		if ( null !== $this->display_status ) {
+			foreach ( $listing['sources'] as $index => $source ) {
+				$listing['sources'][ $index ] = $this->display_status->decorate( $source, $user_id );
+			}
+		}
+
+		return rest_ensure_response( $listing );
 	}
 
 	/**

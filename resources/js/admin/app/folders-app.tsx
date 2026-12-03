@@ -1,106 +1,182 @@
-import { createElement, useEffect } from '@wordpress/element';
+import { createElement, useEffect, useLayoutEffect, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import type { FolderStopMembers, FolderWatchRecord } from '../api';
 import { DocSourceModal } from '../features/doc-source-modal/doc-source-modal';
 import { FolderWatchDetailPage } from '../features/folder-watches/folder-watch-detail-page';
 import { FolderWatchesView } from '../features/folder-watches/folder-watches-view';
 import { useFolderWatchRoute } from '../features/folder-watches/use-folder-watch-route';
 import { useFolderWatches } from '../features/folder-watches/use-folder-watches';
-import { AdminShell } from '../shared/ui/admin-shell';
+import { MyAccountPanel } from '../features/sources/my-account-panel';
+import { PlusIcon } from '../features/sources/source-row-menu';
 import { SourcesTableSkeleton } from '../features/sources/sources-table';
+import { AdminShell, readViewerRole, usePhoneLayout } from '../shared/ui/admin-shell';
+
+const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
+
+const isAccountView = (): boolean => new URLSearchParams(window.location.search).get('view') === 'account';
 
 export const FoldersApp = (): JSX.Element => {
   const app = useFolderWatches();
   const route = useFolderWatchRoute();
+  const phone = usePhoneLayout();
+  const accountView = useMemo(isAccountView, []);
+  const viewer = readViewerRole();
+  const workspace = app.workspace;
   const activeWatch = route.watchId
     ? app.watches.find((watch) => watch.id === route.watchId) ?? null
     : null;
+  const canManageSettings = viewer.canManageSettings || Boolean(workspace?.canManageSettings);
+  const canWatch = Boolean(workspace && workspace.creatablePostTypes.length > 0);
+  const postTypeLabel = activeWatch
+    ? workspace?.availablePostTypes.find((postType) => postType.name === activeWatch.postType)?.label ?? ''
+    : '';
 
   useEffect(() => {
     app.refresh().catch((caught) => {
       app.runAction(async () => {
-        throw caught instanceof Error ? caught : new Error(__('Could not load Drive folder watches.', 'brasth-document-sync-for-google-docs'));
+        throw caught instanceof Error ? caught : new Error(__('Could not load Drive folder watches.', TEXT_DOMAIN));
       }).catch(() => undefined);
     });
   }, []);
 
-  useEffect(() => {
-    if (!route.watchId || app.watches.length === 0 || activeWatch) {
+  useLayoutEffect(() => {
+    if (!route.watchId || activeWatch) {
+      return;
+    }
+
+    if (app.wasStopped(route.watchId)) {
+      route.closeWatch();
+      return;
+    }
+
+    if (app.watches.length === 0) {
       return;
     }
 
     app.setNotice({
       type: 'error',
-      message: __('That folder watch could not be found.', 'brasth-document-sync-for-google-docs')
+      message: __('That folder watch could not be found.', TEXT_DOMAIN)
     });
     route.closeWatch();
   }, [activeWatch, app.watches.length, route.watchId]);
 
-  const title = activeWatch
-    ? activeWatch.folderName
-    : __('Drive Folders', 'brasth-document-sync-for-google-docs');
+  const stopWatch = (watch: FolderWatchRecord, members: FolderStopMembers): Promise<void> => {
+    return app.onStop(watch, members);
+  };
+
+  const openWatchFolder = () => {
+    if (canWatch) {
+      app.openSourceModal('folder');
+    }
+  };
+
+  const headerActions = accountView || (activeWatch && !phone) ? null : phone ? (
+    <button
+      aria-disabled={!canWatch}
+      aria-label={__('Watch a folder', TEXT_DOMAIN)}
+      className={`dsd-btn dsd-btn--primary dsd-btn--icon${workspace ? '' : ' is-inert'}`}
+      onClick={openWatchFolder}
+      type="button"
+    >
+      <PlusIcon size={18} />
+    </button>
+  ) : (
+    <button
+      aria-disabled={!canWatch}
+      className={`dsd-btn dsd-btn--primary${workspace ? '' : ' is-inert'}`}
+      onClick={openWatchFolder}
+      type="button"
+    >
+      {__('Watch a folder', TEXT_DOMAIN)}
+    </button>
+  );
+
+  const body = (): JSX.Element => {
+    if (accountView) {
+      return (
+        <MyAccountPanel
+          account={app.account}
+          busy={app.busy}
+          onChanged={app.refresh}
+          onConnect={() => void app.connectGoogle()}
+          runAction={app.runAction}
+          siteReady={Boolean(workspace?.siteConnectionReady)}
+        />
+      );
+    }
+
+    if (!workspace) {
+      return <SourcesTableSkeleton />;
+    }
+
+    if (route.watchId && activeWatch) {
+      return (
+        <FolderWatchDetailPage
+          busy={app.busy}
+          currentUserId={app.config.currentUserId}
+          onBack={route.closeWatch}
+          onPause={app.onPause}
+          onResume={app.onResume}
+          onSave={app.saveWatch}
+          onScan={app.onScan}
+          onStop={stopWatch}
+          phone={phone}
+          postTypeLabel={postTypeLabel}
+          watch={activeWatch}
+        />
+      );
+    }
+
+    return (
+      <FolderWatchesView
+        busy={app.busy}
+        currentUserId={app.config.currentUserId}
+        onCreateWatch={() => app.openSourceModal('folder')}
+        onManage={(watch) => route.openWatch(watch.id)}
+        onPause={app.onPause}
+        onResume={app.onResume}
+        onScan={app.onScan}
+        onStop={stopWatch}
+        phone={phone}
+        watches={app.watches}
+        workspace={workspace}
+      />
+    );
+  };
+
+  const title = accountView
+    ? __('My account', TEXT_DOMAIN)
+    : activeWatch
+      ? activeWatch.folderName
+      : __('Folders', TEXT_DOMAIN);
 
   return (
     <AdminShell
+      actions={headerActions}
+      activeTab={accountView ? 'account' : 'folders'}
+      canManageSettings={canManageSettings}
+      density={activeWatch && !accountView ? 'detail' : 'default'}
       notice={app.notice}
-      status={{
-        label: app.watches.length === 1 ? __('folder watch', 'brasth-document-sync-for-google-docs') : __('folder watches', 'brasth-document-sync-for-google-docs'),
-        value: app.watches.length
-      }}
+      reserveSelectionBar={phone && !accountView && Boolean(activeWatch)}
       title={title}
+      variant="daily"
       version={app.config.version}
     >
-      {!app.workspace ? (
-        <div className="docsync-wp-admin-grid docsync-wp-admin-grid--single">
-          <div className="docsync-wp-admin-grid__main">
-            <SourcesTableSkeleton />
-          </div>
-        </div>
-      ) : (
-        <div className="docsync-wp-admin-grid docsync-wp-admin-grid--single">
-          <div className="docsync-wp-admin-grid__main">
-            {route.watchId && activeWatch ? (
-              <FolderWatchDetailPage
-                busy={app.busy}
-                onBack={route.closeWatch}
-                onPause={app.onPause}
-                onRemove={async (watchId) => {
-                  await app.onRemove(watchId);
-                  route.closeWatch();
-                }}
-                onResume={app.onResume}
-                onRetry={app.onRetry}
-                onSave={app.saveWatch}
-                onScan={app.onScan}
-                watch={activeWatch}
-              />
-            ) : (
-              <FolderWatchesView
-                busy={app.busy}
-                onCreateWatch={app.openSourceModal}
-                onEdit={(watch) => route.openWatch(watch.id)}
-                onPause={app.onPause}
-                onRemove={app.onRemove}
-                onResume={app.onResume}
-                onScan={app.onScan}
-                watches={app.watches}
-                workspace={app.workspace}
-              />
-            )}
-          </div>
-          <DocSourceModal
-            initialIntent="folder"
-            isOpen={app.sourceModalOpen}
-            onClose={app.closeSourceModal}
-            onCompleted={() => undefined}
-            onFolderWatchCreated={() => {
-              void app.refresh();
-              app.closeSourceModal();
-            }}
-            target={app.sourceModalOpen && app.workspace.creatablePostTypes[0] ? { mode: 'new', postType: app.workspace.creatablePostTypes[0] } : null}
-          />
-        </div>
-      )}
+      {body()}
+      {workspace ? (
+        <DocSourceModal
+          initialIntent={app.sourceIntent}
+          isOpen={app.sourceModalOpen}
+          onClose={app.closeSourceModal}
+          onCompleted={() => undefined}
+          onFolderWatchCreated={() => {
+            void app.refresh();
+            app.closeSourceModal();
+          }}
+          target={app.sourceModalOpen && workspace.creatablePostTypes[0] ? { mode: 'new', postType: workspace.creatablePostTypes[0] } : null}
+        />
+      ) : null}
     </AdminShell>
   );
 };

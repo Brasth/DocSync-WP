@@ -1,7 +1,16 @@
 import { addQueryArgs } from '@wordpress/url';
 
 import { request } from './client';
-import type { FolderDocumentInventory, FolderWatchRecord } from './types';
+import type {
+  FolderDocumentInventory,
+  FolderInventoryQuery,
+  FolderInventoryResponse,
+  FolderSelectedAction,
+  FolderSelectedActionResponse,
+  FolderStopMembers,
+  FolderStopResponse,
+  FolderWatchRecord
+} from './types';
 
 export type CreateFolderWatchPayload = {
   folderId: string;
@@ -86,6 +95,41 @@ export const retryFolderWatch = (watchId: string): Promise<FolderWatchRecord> =>
 
 export const deleteFolderWatch = (watchId: string): Promise<{ deleted: boolean }> => {
   return request<{ deleted: boolean }>(`folders/${watchId}`, {
+    method: 'DELETE'
+  });
+};
+
+/** Read-only, hierarchical, paged inventory with per-Doc state. Never triggers a sync. */
+export const getFolderInventory = (
+  watchId: string,
+  query: FolderInventoryQuery = {}
+): Promise<FolderInventoryResponse> => {
+  return request<FolderInventoryResponse>(addQueryArgs(`folders/${watchId}/inventory`, {
+    parent: query.parent || undefined,
+    cursor: query.cursor || undefined,
+    limit: query.limit,
+    status: query.status || undefined
+  }));
+};
+
+/**
+ * Retry, sync, or exclude explicitly loaded file IDs (1 to 50). Only the watch
+ * owner may call this; there is no select-all over unloaded rows.
+ */
+export const runFolderItemsAction = (
+  watchId: string,
+  action: FolderSelectedAction,
+  selectedIds: string[]
+): Promise<FolderSelectedActionResponse> => {
+  return request<FolderSelectedActionResponse>(`folders/${watchId}/items/${action}`, {
+    method: 'POST',
+    data: { selectedIds }
+  });
+};
+
+/** Stop watching and keep member posts syncing on their own, or stop them updating. Content is kept. */
+export const stopFolderWatch = (watchId: string, members: FolderStopMembers): Promise<FolderStopResponse> => {
+  return request<FolderStopResponse>(addQueryArgs(`folders/${watchId}`, { members }), {
     method: 'DELETE'
   });
 };

@@ -138,6 +138,7 @@ final class FolderWatchRunner {
 		$excluded = array_values( (array) ( $watch['excludedFileIds'] ?? array() ) );
 		$pending  = array_values( (array) ( $watch['pendingFileIds'] ?? array() ) );
 		$added    = 0;
+		$linked   = $this->recordLinkedModifiedTimes( $listing['documents'] );
 
 		foreach ( $listing['documents'] as $document ) {
 			$file_id = isset( $document['fileId'] ) ? sanitize_text_field( (string) $document['fileId'] ) : '';
@@ -150,7 +151,7 @@ final class FolderWatchRunner {
 				continue;
 			}
 
-			if ( null !== $this->sources->findPostIdByGoogleFileId( $file_id ) ) {
+			if ( isset( $linked[ $file_id ] ) ) {
 				continue;
 			}
 
@@ -166,6 +167,36 @@ final class FolderWatchRunner {
 		$watch['status']         = array() === $pending ? 'watching' : 'importing';
 
 		return $watch;
+	}
+
+	/**
+	 * Record each linked Doc's Drive modified time so a later edit shows as Changed.
+	 *
+	 * Observation only: no sync is queued here.
+	 *
+	 * @param array<int,mixed> $documents Inventory Docs.
+	 * @return array<string,int> Linked file ID => post ID.
+	 */
+	private function recordLinkedModifiedTimes( array $documents ): array {
+		$file_ids = array();
+
+		foreach ( $documents as $document ) {
+			if ( is_array( $document ) && isset( $document['fileId'] ) ) {
+				$file_ids[] = sanitize_text_field( (string) $document['fileId'] );
+			}
+		}
+
+		$linked = $this->sources->findPostIdsByGoogleFileIds( $file_ids );
+
+		foreach ( $documents as $document ) {
+			$file_id = is_array( $document ) && isset( $document['fileId'] ) ? sanitize_text_field( (string) $document['fileId'] ) : '';
+
+			if ( isset( $linked[ $file_id ] ) ) {
+				$this->sources->recordRemoteModifiedTime( $linked[ $file_id ], (string) ( $document['modifiedTime'] ?? '' ) );
+			}
+		}
+
+		return $linked;
 	}
 
 	/**

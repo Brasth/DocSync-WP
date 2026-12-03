@@ -1,179 +1,474 @@
-import { createElement, useEffect, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import type { ReactNode } from 'react';
 
-import type { FolderWatchRecord, UpdateFolderWatchPayload } from '../../api';
-import { AdminButton } from '../../shared/ui/admin-button';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
-import { StatusPill } from '../../shared/ui/status-pill';
+import type { FolderStopMembers, FolderWatchRecord, UpdateFolderWatchPayload } from '../../api';
+import { RowMenu, SyncIcon, type RowMenuItem } from '../sources/source-row-menu';
 import { FolderWatchEditForm, type FolderWatchEditDraft } from './folder-watch-edit-form';
-import { formatScanTiming } from './folder-watch-format-time';
+import { formatBoardTime, formatScanLine } from './folder-watch-format-time';
+import { FolderGlyph, FolderWatchHierarchy } from './folder-watch-hierarchy';
 import { FolderWatchInventoryPanel } from './folder-watch-inventory-panel';
-import { foldersScreenUrl, sourcesForWatchUrl, watchScheduleLabel, watchStatusLabel } from './folder-watch-labels';
+import { foldersScreenUrl, intervalLabel, watchCreatesLabel } from './folder-watch-labels';
+import { folderWatchMenuItems } from './folder-watch-row-actions';
+import { FolderWatchSelectionBar } from './folder-watch-selection-bar';
+import { FolderWatchStopDialog } from './folder-watch-stop-dialog';
 import { buildUpdatePayload, draftFromWatch } from './folder-watch-update-helpers';
-import { useFolderWatchInventory } from './use-folder-watch-inventory';
+import { useFolderWatchInventory, type FolderWatchInventoryState } from './use-folder-watch-inventory';
 
-type Props = {
+const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
+
+const phoneFrameStyle = {
+  display: 'flex',
+  flexDirection: 'column' as const,
+  position: 'relative' as const,
+  minHeight: 0,
+  flex: '1 1 auto',
+  overflow: 'hidden'
+};
+
+const phoneContentStyle = {
+  flex: '1 1 auto',
+  minHeight: 0,
+  overflow: 'auto' as const,
+  position: 'relative' as const,
+  padding: '14px 12px 90px'
+};
+
+export type FolderWatchDetailViewProps = {
+  attentionCount: number;
   busy: boolean;
+  draft: FolderWatchEditDraft;
+  /** Desktop left tree; phone keeps its own folder/status select. */
+  hierarchyPanel?: ReactNode;
+  inventory: FolderWatchInventoryState;
+  menuItems: RowMenuItem[];
+  phone: boolean;
+  postTypeLabel: string;
+  readOnly: boolean;
+  /** Phone frame sibling outside the scroll child; desktop keeps the card-bottom bar. */
+  selectionBar?: ReactNode;
+  settingsOpen: boolean;
+  watch: FolderWatchRecord;
+  onBack: () => void;
+  onDraftChange: (draft: FolderWatchEditDraft) => void;
+  onInclude: (fileId: string) => void;
+  onPause: () => void;
+  onResume: () => void;
+  onScan: () => void;
+  onStopRequest: () => void;
+  onToggleSettings: () => void;
+};
+
+const AttentionPill = ({ count }: { count: number }): JSX.Element | null => {
+  if (count <= 0) {
+    return null;
+  }
+
+  return (
+    <span className="dsd-pill dsd-pill--error">
+      <span className="dsd-dot" />
+      {sprintf(
+        /* translators: %d: Docs in this folder that need attention. */
+        _n('%d needs attention', '%d need attention', count, TEXT_DOMAIN),
+        count
+      )}
+    </span>
+  );
+};
+
+const DriveLink = ({ watch }: { watch: FolderWatchRecord }): JSX.Element | null => {
+  if (!watch.webViewLink) {
+    return null;
+  }
+
+  return (
+    <a className="dsd-link" href={watch.webViewLink} rel="noreferrer" target="_blank">
+      {__('Open in Drive', TEXT_DOMAIN)}
+      {' ↗'}
+    </a>
+  );
+};
+
+const phoneMeta = (watch: FolderWatchRecord, postTypeLabel: string): string => {
+  const schedule = intervalLabel(watch.effectiveInterval || watch.syncInterval).toLocaleLowerCase();
+  const next = watch.status === 'paused' ? '' : formatBoardTime(watch.nextScanAt);
+
+  return [
+    watchCreatesLabel(watch.postType, watch.postStatus, postTypeLabel),
+    sprintf(
+      /* translators: %s: folder scan interval, such as daily. */
+      __('scans %s', TEXT_DOMAIN),
+      schedule
+    ),
+    watch.status === 'paused'
+      ? __('paused', TEXT_DOMAIN)
+      : next
+        ? sprintf(
+          /* translators: %s: time of the next folder scan. */
+          __('next %s', TEXT_DOMAIN),
+          next
+        )
+        : ''
+  ].filter(Boolean).join(' · ');
+};
+
+const BackLink = ({ onBack, phone }: { onBack: () => void; phone: boolean }): JSX.Element => (
+  <a
+    className="dsd-back"
+    href={foldersScreenUrl}
+    onClick={(event) => {
+      event.preventDefault();
+      onBack();
+    }}
+  >
+    {phone ? __('← Folders', TEXT_DOMAIN) : __('Folders', TEXT_DOMAIN)}
+  </a>
+);
+
+const PropertyForm = ({
+  busy,
+  draft,
+  postType,
+  postTypeLabel,
+  readOnly,
+  onDraftChange
+}: Pick<FolderWatchDetailViewProps, 'busy' | 'draft' | 'postTypeLabel' | 'readOnly' | 'onDraftChange'> & { postType: string }): JSX.Element => (
+  <FolderWatchEditForm
+    busy={busy}
+    draft={draft}
+    onChange={onDraftChange}
+    postType={postType}
+    postTypeLabel={postTypeLabel}
+    readOnly={readOnly}
+  />
+);
+
+/**
+ * Folder detail board. Phone keeps the scrolling content separate from the frame
+ * so the selection toolbar can sit on the frame rather than inside the scroll.
+ */
+export const FolderWatchDetailView = ({
+  attentionCount,
+  busy,
+  draft,
+  hierarchyPanel = null,
+  inventory,
+  menuItems,
+  phone,
+  postTypeLabel,
+  readOnly,
+  selectionBar = null,
+  settingsOpen,
+  watch,
+  onBack,
+  onDraftChange,
+  onInclude,
+  onPause,
+  onResume,
+  onScan,
+  onStopRequest,
+  onToggleSettings
+}: FolderWatchDetailViewProps): JSX.Element => {
+  const scanLine = formatScanLine(watch.lastScanAt, watch.nextScanAt, watch.status === 'paused');
+  const paused = watch.status === 'paused';
+  const form = (
+    <PropertyForm
+      busy={busy}
+      draft={draft}
+      onDraftChange={onDraftChange}
+      postType={watch.postType}
+      postTypeLabel={postTypeLabel}
+      readOnly={readOnly}
+    />
+  );
+  const inventoryPanel = (
+    <FolderWatchInventoryPanel
+      busy={busy}
+      inventory={inventory}
+      onInclude={onInclude}
+      phone={phone}
+      readOnly={readOnly}
+      showSelectionBar={!phone}
+    />
+  );
+  const notice = (
+    <Fragment>
+      {watch.lastError ? <p className="dsd-inv__error" role="alert">{watch.lastError}</p> : null}
+      {readOnly ? <p className="dsd-meta">{__('Only the owner can change this folder. You can view its Docs.', TEXT_DOMAIN)}</p> : null}
+    </Fragment>
+  );
+
+  if (phone) {
+    return (
+      <div className="dsd-phone-folder" style={phoneFrameStyle}>
+        <div className="dsd-phone-folder__content" style={phoneContentStyle}>
+          <div className="dsd-folder-detail__identity">
+            <BackLink onBack={onBack} phone />
+            <div className="dsd-folder-detail__title">
+              <h1>{watch.folderName}</h1>
+              <AttentionPill count={attentionCount} />
+            </div>
+            <p className="dsd-m dsd-num">{phoneMeta(watch, postTypeLabel)}</p>
+            {readOnly && watch.ownerDisplayName ? <p className="dsd-meta">{watch.ownerDisplayName}</p> : null}
+          </div>
+          <div className="dsd-folder-detail__phone-actions">
+            {!readOnly ? (
+              paused ? (
+                <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onResume} type="button">{__('Resume', TEXT_DOMAIN)}</button>
+              ) : (
+                <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onScan} type="button">
+                  <SyncIcon size={14} />
+                  {__('Scan now', TEXT_DOMAIN)}
+                </button>
+              )
+            ) : null}
+            <button aria-expanded={settingsOpen} className="dsd-btn" disabled={busy} onClick={onToggleSettings} type="button">{__('Settings', TEXT_DOMAIN)}</button>
+            {menuItems.length > 0 ? (
+              <RowMenu
+                disabled={busy && !readOnly}
+                items={menuItems}
+                label={sprintf(
+                  /* translators: %s: Drive folder name. */
+                  __('%s actions', TEXT_DOMAIN),
+                  watch.folderName
+                )}
+                triggerClassName="dsd-btn"
+                triggerContent="⋯"
+              />
+            ) : null}
+          </div>
+          {settingsOpen ? form : null}
+          {notice}
+          {inventoryPanel}
+        </div>
+        {selectionBar}
+      </div>
+    );
+  }
+
+  return (
+    <div className="dsd-folder-detail">
+      <div className="dsd-folder-detail__head">
+        <div className="dsd-folder-detail__identity">
+          <nav aria-label={__('Breadcrumb', TEXT_DOMAIN)} className="dsd-crumb">
+            <BackLink onBack={onBack} phone={false} />
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{watch.folderName}</span>
+          </nav>
+          <div className="dsd-folder-detail__title">
+            <span className="dsd-fi dsd-fi--folder">
+              <FolderGlyph filled size={20} />
+            </span>
+            <h1>{watch.folderName}</h1>
+            <AttentionPill count={attentionCount} />
+          </div>
+          {readOnly && watch.ownerDisplayName ? <p className="dsd-meta">{watch.ownerDisplayName}</p> : null}
+          <div className="dsd-folder-detail__props">
+            <DriveLink watch={watch} />
+            {form}
+          </div>
+        </div>
+        <div className="dsd-folder-detail__aside">
+          {!readOnly ? (
+            <div className="dsd-folder-detail__actions">
+              {paused ? (
+                <button className="dsd-btn" disabled={busy} onClick={onResume} type="button">{__('Resume', TEXT_DOMAIN)}</button>
+              ) : (
+                <button className="dsd-btn" disabled={busy} onClick={onPause} type="button">{__('Pause', TEXT_DOMAIN)}</button>
+              )}
+              <button className="dsd-btn dsd-btn--danger" disabled={busy} onClick={onStopRequest} type="button">{__('Stop watching…', TEXT_DOMAIN)}</button>
+              <button className="dsd-btn dsd-btn--primary" disabled={busy || paused} onClick={onScan} type="button">
+                <SyncIcon size={14} />
+                {__('Scan now', TEXT_DOMAIN)}
+              </button>
+            </div>
+          ) : null}
+          {scanLine ? <p className="dsd-num dsd-folder-detail__timing">{scanLine}</p> : null}
+        </div>
+      </div>
+      {notice}
+      <div className="dsd-card dsd-folder-grid">
+        {hierarchyPanel}
+        {inventoryPanel}
+      </div>
+    </div>
+  );
+};
+
+type PageProps = {
+  busy: boolean;
+  currentUserId: number;
+  phone: boolean;
+  postTypeLabel?: string;
   watch: FolderWatchRecord;
   onBack: () => void;
   onPause: (watchId: string) => Promise<void>;
-  onRemove: (watchId: string) => Promise<void>;
   onResume: (watchId: string) => Promise<void>;
-  onRetry: (watchId: string) => Promise<void>;
   onSave: (watchId: string, payload: UpdateFolderWatchPayload) => Promise<FolderWatchRecord>;
   onScan: (watchId: string) => Promise<void>;
+  onStop: (watch: FolderWatchRecord, members: FolderStopMembers) => Promise<void>;
 };
 
 export const FolderWatchDetailPage = ({
   busy,
+  currentUserId,
+  phone,
+  postTypeLabel = '',
   watch,
   onBack,
   onPause,
-  onRemove,
   onResume,
-  onRetry,
   onSave,
-  onScan
-}: Props): JSX.Element => {
-  const [draft, setDraft] = useState<FolderWatchEditDraft>(draftFromWatch(watch));
-  const [excludedFileIds, setExcludedFileIds] = useState<string[]>(watch.excludedFileIds ?? []);
-  const [removeOpen, setRemoveOpen] = useState(false);
-  const { inventory, loading, error } = useFolderWatchInventory(watch, draft.includeSubfolders);
-  const scanTiming = formatScanTiming(watch.lastScanAt, watch.nextScanAt);
+  onScan,
+  onStop
+}: PageProps): JSX.Element => {
+  const inventory = useFolderWatchInventory(watch);
+  const [draft, setDraft] = useState<FolderWatchEditDraft>(() => draftFromWatch(watch));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [stopTarget, setStopTarget] = useState<FolderWatchRecord | null>(null);
+  const requestedDraft = useRef<FolderWatchEditDraft | null>(null);
+  const ownedByOther = typeof watch.ownerUserId === 'number' && watch.ownerUserId !== currentUserId;
+  const readOnly = ownedByOther || inventory.overview.readOnly;
+  const attentionCount = inventory.overview.byStatus ? inventory.overview.byStatus.Error : watch.failed.length;
 
   useEffect(() => {
     setDraft(draftFromWatch(watch));
-    setExcludedFileIds(watch.excludedFileIds ?? []);
+    setSettingsOpen(false);
+    setStopTarget(null);
   }, [watch.id]);
 
-  const handleSave = async () => {
-    try {
-      const updated = await onSave(watch.id, buildUpdatePayload(watch, draft, excludedFileIds));
-      setDraft(draftFromWatch(updated));
-      setExcludedFileIds(updated.excludedFileIds ?? []);
-    } catch {
-      // Keep unsaved edits when persistence fails.
+  const commitDraft = (next: FolderWatchEditDraft) => {
+    setDraft(next);
+
+    if (readOnly || busy) {
+      return;
     }
+
+    const payload = buildUpdatePayload(watch, next, watch.excludedFileIds ?? []);
+
+    if (Object.keys(payload).length === 0) {
+      return;
+    }
+
+    requestedDraft.current = next;
+    void onSave(watch.id, payload).then((updated) => {
+      if (requestedDraft.current === next) {
+        setDraft(draftFromWatch(updated));
+      }
+    }).catch(() => undefined);
   };
 
+  const includeDocument = (fileId: string) => {
+    if (readOnly || busy) {
+      return;
+    }
+
+    const excluded = watch.excludedFileIds ?? [];
+
+    if (!excluded.includes(fileId)) {
+      return;
+    }
+
+    void onSave(watch.id, { excludedFileIds: excluded.filter((id) => id !== fileId) })
+      .then(() => inventory.reload())
+      .catch(() => undefined);
+  };
+
+  const pause = () => {
+    if (readOnly || busy || watch.status === 'paused') {
+      return;
+    }
+
+    void onPause(watch.id);
+  };
+
+  const resume = () => {
+    if (readOnly || busy || watch.status !== 'paused') {
+      return;
+    }
+
+    void onResume(watch.id);
+  };
+
+  const scan = () => {
+    if (readOnly || busy || watch.status === 'paused') {
+      return;
+    }
+
+    void onScan(watch.id);
+  };
+
+  const requestStop = () => {
+    if (readOnly || busy) {
+      return;
+    }
+
+    setStopTarget(watch);
+  };
+
+  const menuItems = folderWatchMenuItems(watch, {
+    onManage: () => setSettingsOpen(true),
+    onPause: pause,
+    onResume: resume,
+    onStop: requestStop
+  }).filter((item) => !readOnly || (item.kind === 'item' && (item.key === 'posts' || item.key === 'drive')));
+
+  const hierarchyPanel = phone ? null : (
+    <FolderWatchHierarchy
+      capped={inventory.overview.overflow}
+      counts={inventory.overview.byStatus}
+      folders={inventory.overview.folders}
+      loaded={inventory.overview.loaded}
+      onView={inventory.openView}
+      view={inventory.view}
+    />
+  );
+
+  const selectionBar = phone && !readOnly ? (
+    <FolderWatchSelectionBar
+      busy={busy || inventory.acting}
+      count={inventory.selected.length}
+      onAction={(action) => void inventory.runAction(action)}
+      onClear={inventory.clearSelection}
+      phone
+    />
+  ) : null;
+
   return (
-    <div className="docsync-wp-folder-watch-detail-page">
-      <div className="docsync-wp-folder-watch-detail-page__toolbar">
-        <AdminButton onClick={onBack} variant="link">
-          {__('← Back to Drive Folders', 'brasth-document-sync-for-google-docs')}
-        </AdminButton>
-        <div className="docsync-wp-folder-watch-detail-page__quick-actions">
-          <AdminButton disabled={busy || watch.status === 'paused'} onClick={() => void onScan(watch.id)} size="small">
-            {__('Scan now', 'brasth-document-sync-for-google-docs')}
-          </AdminButton>
-          {watch.status === 'paused' ? (
-            <AdminButton disabled={busy} onClick={() => void onResume(watch.id)} size="small">
-              {__('Resume', 'brasth-document-sync-for-google-docs')}
-            </AdminButton>
-          ) : (
-            <AdminButton disabled={busy} onClick={() => void onPause(watch.id)} size="small">
-              {__('Pause', 'brasth-document-sync-for-google-docs')}
-            </AdminButton>
-          )}
-          <a className="button button-secondary docsync-wp-button docsync-wp-button--small" href={sourcesForWatchUrl(watch.id)}>
-            {__('View synced posts', 'brasth-document-sync-for-google-docs')}
-          </a>
-          <AdminButton disabled={busy} onClick={() => setRemoveOpen(true)} size="small">
-            {__('Remove', 'brasth-document-sync-for-google-docs')}
-          </AdminButton>
-        </div>
-      </div>
-
-      <header className="docsync-wp-folder-watch-detail-page__header">
-        <div>
-          <p className="docsync-wp-folder-watch-detail-page__eyebrow">{__('Folder watch', 'brasth-document-sync-for-google-docs')}</p>
-          <h1 className="docsync-wp-folder-watch-detail-page__title">
-            {watch.webViewLink ? (
-              <a href={watch.webViewLink} rel="noreferrer" target="_blank">{watch.folderName}</a>
-            ) : watch.folderName}
-          </h1>
-          <div className="docsync-wp-folder-watch-detail-page__meta">
-            {watch.ownerDisplayName ? (
-              <span>{sprintf(
-                /* translators: %s: WordPress user display name. */
-                __('Owner: %s', 'brasth-document-sync-for-google-docs'),
-                watch.ownerDisplayName
-              )}</span>
-            ) : null}
-            <span className="docsync-wp-row-tag">{watch.postType}</span>
-            <span className="docsync-wp-row-tag">{watch.postStatus}</span>
-            <span>{watchScheduleLabel(watch)}</span>
-            {watch.includeSubfolders ? (
-              <span className="docsync-wp-row-tag">{__('Subfolders', 'brasth-document-sync-for-google-docs')}</span>
-            ) : null}
-          </div>
-        </div>
-        <div className="docsync-wp-folder-watch-detail-page__status">
-          <StatusPill status={watchStatusLabel(watch.status)} />
-          <p className="docsync-wp-tabular" title={scanTiming.title}>
-            {scanTiming.label}
-          </p>
-          <p className="docsync-wp-tabular">
-            {sprintf(
-              /* translators: 1: imported count, 2: pending count, 3: failed count. */
-              __('%1$d imported · %2$d pending · %3$d failed', 'brasth-document-sync-for-google-docs'),
-              watch.importedCount,
-              watch.pendingCount,
-              watch.failed.length
-            )}
-          </p>
-          {watch.lastError ? (
-            <p className="docsync-wp-inline-warning">{watch.lastError}</p>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="docsync-wp-folder-watch-detail-page__grid">
-        <section className="docsync-wp-card docsync-wp-folder-watch-detail-page__settings">
-          <h2>{__('Watch settings', 'brasth-document-sync-for-google-docs')}</h2>
-          <FolderWatchEditForm busy={busy} draft={draft} nextScanAt={watch.nextScanAt} onChange={setDraft} postType={watch.postType} />
-          <div className="docsync-wp-folder-watch-detail-page__save">
-            <AdminButton disabled={busy} onClick={onBack}>{__('Cancel', 'brasth-document-sync-for-google-docs')}</AdminButton>
-            <AdminButton
-              disabled={busy}
-              onClick={() => void handleSave()}
-              variant="primary"
-            >
-              {__('Save changes', 'brasth-document-sync-for-google-docs')}
-            </AdminButton>
-          </div>
-        </section>
-
-        <FolderWatchInventoryPanel
-          busy={busy}
-          excludedFileIds={excludedFileIds}
-          failed={watch.failed}
-          inventory={inventory}
-          inventoryError={error}
-          loading={loading}
-          onExcludeToggle={(fileId) => {
-            setExcludedFileIds((current) => current.includes(fileId)
-              ? current.filter((id) => id !== fileId)
-              : [...current, fileId]);
-          }}
-          onExcludedChange={setExcludedFileIds}
-          onRetryFailed={() => void onRetry(watch.id)}
-        />
-      </div>
-
-      <ConfirmDialog
+    <Fragment>
+      <FolderWatchDetailView
+        attentionCount={attentionCount}
         busy={busy}
-        confirmLabel={__('Remove watch', 'brasth-document-sync-for-google-docs')}
-        description={__('This stops watching the Drive folder. Synced drafts and posts stay in WordPress.', 'brasth-document-sync-for-google-docs')}
-        open={removeOpen}
-        title={__('Stop watching this folder?', 'brasth-document-sync-for-google-docs')}
-        onConfirm={() => {
-          setRemoveOpen(false);
-          void onRemove(watch.id);
-        }}
-        onOpenChange={setRemoveOpen}
+        draft={draft}
+        hierarchyPanel={hierarchyPanel}
+        inventory={inventory}
+        menuItems={menuItems}
+        onBack={onBack}
+        onDraftChange={commitDraft}
+        onInclude={includeDocument}
+        onPause={pause}
+        onResume={resume}
+        onScan={scan}
+        onStopRequest={requestStop}
+        onToggleSettings={() => setSettingsOpen((open) => !open)}
+        phone={phone}
+        postTypeLabel={postTypeLabel}
+        readOnly={readOnly}
+        selectionBar={selectionBar}
+        settingsOpen={settingsOpen}
+        watch={watch}
       />
-    </div>
+      <FolderWatchStopDialog
+        busy={busy}
+        onCancel={() => setStopTarget(null)}
+        onStop={(target, members) => {
+          void onStop(target, members)
+            .then(() => setStopTarget(null))
+            .catch(() => undefined);
+        }}
+        watch={readOnly ? null : stopTarget}
+      />
+    </Fragment>
   );
 };
 
