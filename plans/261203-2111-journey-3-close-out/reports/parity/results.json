@@ -9,10 +9,11 @@
       "height": 916
     },
     "differingPixels": 0,
-    "approvedPixels": 1846,
+    "approvedPixels": 99169,
     "approvedItems": [
       "1",
-      "2"
+      "2",
+      "18"
     ],
     "totalPixels": 1025920,
     "maxChannelDelta": 0,
@@ -142,9 +143,29 @@
       "height": 900
     },
     "differingPixels": 0,
-    "approvedPixels": 1013,
+    "approvedPixels": 117836,
     "approvedItems": [
-      "4"
+      "4",
+      "18"
+    ],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-syncing",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 306324,
+    "approvedItems": [
+      "19"
     ],
     "totalPixels": 1008000,
     "maxChannelDelta": 0,

@@ -76,6 +76,15 @@ const boards = [
     roleLabel: 'Editor'
   },
   {
+    slug: 'sources-syncing',
+    title: 'Journey 3 fixture · sources-syncing',
+    width: 1280,
+    height: 900,
+    phone: false,
+    canManage: true,
+    roleLabel: 'Administrator'
+  },
+  {
     slug: 'phone-sources',
     title: 'Journey 3 fixture · phone-sources',
     width: 390,
@@ -481,6 +490,48 @@ const editorAccessible = () => [
   })
 ];
 
+// Sources syncing board, before the fixture starts its two syncs.
+const syncingSources = () => [
+  baseSource({
+    postId: 201,
+    postType: 'page',
+    postStatus: 'publish',
+    postTitle: 'Product handbook',
+    googleFileId: 'gdoc-handbook',
+    googleTitle: 'Product handbook',
+    lastSyncedAt: hoursAgoIso(26)
+  }),
+  baseSource({
+    postId: 202,
+    postTitle: 'Launch checklist',
+    googleFileId: 'gdoc-launch',
+    googleTitle: 'Launch checklist',
+    syncStatus: 'syncing',
+    syncStep: 'queued',
+    syncMessage: 'Sync queued.',
+    displayStatus: 'Syncing'
+  }),
+  baseSource({
+    postId: 203,
+    postType: 'page',
+    postStatus: 'publish',
+    postTitle: 'Help center: Billing',
+    googleFileId: 'gdoc-billing',
+    googleTitle: 'Billing FAQ',
+    lastSyncedAt: hoursAgoIso(2),
+    remoteModifiedTime: hoursAgoIso(1 / 3),
+    displayStatus: 'Changed'
+  }),
+  baseSource({
+    postId: 204,
+    postStatus: 'publish',
+    postTitle: 'Spring product update',
+    googleFileId: 'gdoc-spring-update',
+    googleTitle: 'Spring product update',
+    lastSyncedAt: hoursAgoIso(3)
+  })
+];
+
 const emptyCounts = () => ({
   Synced: 0, Syncing: 0, Changed: 0, Error: 0, Linked: 0, Paused: 0, Excluded: 0
 });
@@ -500,6 +551,14 @@ const summaryFor = (kind, sources) => {
   const healthy = synced;
   const mine = sources.filter((source) => source.syncOwnerUserId === 1).length;
   const others = total - mine;
+
+  if (kind === 'syncing') {
+    // The board's counts cover Docs beyond the four rows it draws.
+    return {
+      total: 6, attention: 0, syncing: 2, healthy: 3, activated: true, truncated: false,
+      synced: 3, byStatus: { ...emptyCounts(), Synced: 3, Syncing: 2, Changed: 1 }, mine: 6, others: 0, capped: false
+    };
+  }
 
   if (kind === 'empty') {
     return {
@@ -546,7 +605,8 @@ const workspaceFor = (board, sources) => {
   const kind = board === 'sources-empty' ? 'empty'
     : board === 'sources-disconnected' ? 'disconnected'
       : board === 'sources-editor' ? 'editor'
-        : 'main';
+        : board === 'sources-syncing' ? 'syncing'
+          : 'main';
   const canManage = board !== 'sources-editor';
 
   return {
@@ -633,7 +693,7 @@ const accountFor = (board) => {
 };
 
 const folderWatchesFor = (board) => {
-  if (board === 'sources-empty' || board === 'sources-editor') {
+  if (board === 'sources-empty' || board === 'sources-editor' || board === 'sources-syncing') {
     return { folders: [] };
   }
 
@@ -694,6 +754,9 @@ const sourcesForBoard = (board) => {
   }
   if (board === 'sources-editor') {
     return editorMine();
+  }
+  if (board === 'sources-syncing') {
+    return syncingSources();
   }
   if (board === 'sources-disconnected') {
     return mainSources().map((source) => ({
@@ -824,8 +887,25 @@ const installApi = (board) => {
     editorAccessible().forEach((source) => sourceById.set(source.postId, source));
   }
 
+  const patchSource = (postId, changes) => {
+    const next = { ...sourceById.get(postId), ...changes };
+    sourceById.set(postId, next);
+    sources[sources.findIndex((source) => source.postId === postId)] = next;
+    return { ...next };
+  };
+
   globalThis.__journey3FixtureApiFetch = (options = {}) => {
     const { method, route, params } = parseEndpoint(options);
+
+    const syncMatch = board === 'sources-syncing' && method === 'POST' ? /^sources\\/(\\d+)\\/sync$/.exec(route) : null;
+    if (syncMatch) {
+      // A large Doc starts importing in parts; any other Doc is queued and finishes at the next poll.
+      const postId = Number(syncMatch[1]);
+      const source = patchSource(postId, postId === 201
+        ? { syncStatus: 'syncing', displayStatus: 'Syncing', syncStep: 'large_doc_partial_import', syncProgress: 38, syncMessage: 'Imported part of the large Doc.' }
+        : { syncStatus: 'syncing', displayStatus: 'Syncing', syncStep: 'queued', syncProgress: 0, syncMessage: 'Sync queued.' });
+      return Promise.resolve({ postId, status: 'queued', changed: false, queued: true, source });
+    }
 
     if (method !== 'GET') {
       return Promise.reject(new Error('journey3 fixture: POST/DELETE blocked (test-only)'));
@@ -882,6 +962,11 @@ const installApi = (board) => {
       if (!source) {
         return Promise.reject(new Error('journey3 fixture: unknown source'));
       }
+      if (board === 'sources-syncing' && source.syncStep === 'queued' && postId !== 202) {
+        return Promise.resolve(patchSource(postId, {
+          syncStatus: 'synced', displayStatus: 'Synced', syncStep: 'synced', syncProgress: 100, syncMessage: '', lastSyncedAt: new Date(NOW_MS).toISOString()
+        }));
+      }
       return Promise.resolve({ ...source });
     }
 
@@ -922,6 +1007,26 @@ if (board === 'main') {
     setTimeout(openFirstRowMenu, 20);
   };
   openFirstRowMenu();
+}
+
+if (board === 'sources-syncing') {
+  // Sync the last row to completion, start the large Doc, then hover its locked Sync button.
+  const syncButtons = () => Array.from(document.querySelectorAll('button[aria-label="Sync now"]'));
+  const when = (ready, then) => {
+    const tick = () => (ready() ? then() : setTimeout(tick, 20));
+    tick();
+  };
+  when(() => syncButtons().length === 4, () => {
+    syncButtons()[3].click();
+    when(() => document.querySelector('.dsd-toast--success') && !syncButtons()[0].disabled, () => {
+      syncButtons()[0].click();
+      when(() => document.querySelector('.dsd-toast--info'), () => {
+        const lock = document.querySelector('.dsd-lock');
+        lock.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        document.activeElement && document.activeElement.blur();
+      });
+    });
+  });
 }
 `;
 

@@ -13,7 +13,9 @@ import { SOURCE_DISPLAY_STATUSES } from '../resources/js/admin/api/types';
 import type { FolderWatchEditDraft } from '../resources/js/admin/features/folder-watches/folder-watch-edit-form';
 import { FolderWatchSettingsSections } from '../resources/js/admin/features/folder-watches/folder-watch-settings-drawer';
 import { ContentKindSelect, FilterChip, SourceFilterBar, contentKindMenu } from '../resources/js/admin/features/sources/source-filter-bar';
+import { SourceHealthSummary } from '../resources/js/admin/features/sources/source-health-summary';
 import { SourceScopeFilter } from '../resources/js/admin/features/sources/source-scope-filter';
+import { SourceToastStack } from '../resources/js/admin/features/sources/source-toast-stack';
 import { SourceErrorBanner, SourcesContentTable, StatusPillView } from '../resources/js/admin/features/sources/sources-content-table';
 import { SourcesEmptyCards } from '../resources/js/admin/features/sources/sources-empty-cards';
 import { SourcesLoadingRows } from '../resources/js/admin/features/sources/sources-loading-rows';
@@ -233,6 +235,135 @@ describe('SourcesContentTable', () => {
     assert.match(text, /the last sync failed/);
     assert.equal(text.includes(RAW), false);
     assert.equal(text.includes('secret-token'), false);
+    act(() => renderer.unmount());
+  });
+});
+
+describe('Sources rows while a sync is queued or running', () => {
+  const calls: number[] = [];
+  const context = {
+    busy: false, folderNames: {}, postTypeLabels: { post: 'Post' }, waitingOwnerId: null,
+    onSync(postId: number) { calls.push(postId); }, onChangeDoc() { calls.push(-1); }, onDetach() { calls.push(-2); }
+  };
+  const rows = [{ kind: 'google' as const, postId: 11, importedFrom: null }];
+  const table = (record: SourceRecord, mode: 'admin' | 'readOnly' = 'admin') => mount(createElement(SourcesContentTable, {
+    rows, sourceById: new Map([[11, record]]), mode, context
+  }));
+  const textOf = (renderer: TestRenderer.ReactTestRenderer): string => renderer.root.findAllByType('td')
+    .map((cell) => cell.findAll((node) => typeof node.type === 'string').flatMap((node) => node.children.filter((child) => typeof child === 'string')).join(' '))
+    .join(' | ');
+
+  it('a running sync shows its percent and step message, and locks Sync now with a reason', () => {
+    calls.length = 0;
+    const renderer = table(source({
+      displayStatus: 'Syncing', syncStatus: 'syncing', syncError: '', syncStep: 'exporting', syncProgress: 38.4, syncMessage: 'Exporting Google Doc.'
+    }));
+    const text = textOf(renderer);
+    assert.match(text, /Syncing/);
+    assert.match(text, /38%/);
+    assert.match(text, /Exporting Google Doc\./);
+    assert.equal(renderer.root.findAllByProps({ className: 'is-sync-rail' }).length, 1);
+    const sync = renderer.root.findByProps({ 'aria-label': 'Sync now' });
+    assert.equal(sync.props['aria-disabled'], 'true');
+    assert.equal(sync.props.onClick, undefined);
+    const tip = renderer.root.findByProps({ role: 'tooltip' });
+    assert.equal(sync.props['aria-describedby'], tip.props.id);
+    assert.match(String(tip.props.className), /screen-reader-text/);
+    act(() => renderer.root.findByProps({ className: 'dsd-lock' }).props.onFocus());
+    assert.equal(renderer.root.findByProps({ role: 'tooltip' }).props.className, 'dsd-tip');
+    assert.match(textOf(renderer), /Locked while this sync runs/);
+    act(() => renderer.unmount());
+  });
+
+  it('a queued sync is labelled Queued with no percent and no rail', () => {
+    const renderer = table(source({
+      displayStatus: 'Syncing', syncStatus: 'syncing', syncError: '', syncStep: 'queued', syncMessage: 'Sync queued.', lastSyncedAt: ''
+    }));
+    const text = textOf(renderer);
+    assert.match(text, /Queued/);
+    assert.match(text, /Waiting for WordPress to start it/);
+    assert.equal(text.includes('%'), false);
+    assert.equal(text.includes('Never'), false);
+    assert.equal(renderer.root.findAllByProps({ className: 'is-sync-rail' }).length, 0);
+    assert.equal(renderer.root.findByProps({ 'aria-label': 'Sync now' }).props['aria-disabled'], 'true');
+    act(() => renderer.unmount());
+  });
+
+  it('the row menu keeps Change and Detach visible but locked while syncing', () => {
+    calls.length = 0;
+    const renderer = table(source({ displayStatus: 'Syncing', syncStatus: 'syncing', syncError: '', syncStep: 'exporting', syncMessage: '' }));
+    act(() => renderer.root.findByProps({ 'aria-label': 'More actions' }).props.onClick());
+    const locked = renderer.root.findAllByProps({ role: 'menuitem' }).filter((item) => item.props['aria-disabled'] === 'true');
+    assert.equal(locked.length, 2);
+    for (const item of locked) {
+      assert.match(String(item.props.title), /Locked while this sync runs/);
+      act(() => item.props.onClick());
+    }
+    assert.deepEqual(calls, []);
+    act(() => renderer.unmount());
+  });
+
+  it('a changed row says when the Doc was edited and syncs from its link', () => {
+    calls.length = 0;
+    const renderer = table(source({
+      displayStatus: 'Changed', syncStatus: 'synced', syncError: '', remoteModifiedTime: '2020-01-05T00:00:00Z'
+    }));
+    assert.match(textOf(renderer), /Doc edited Jan 5 · /);
+    act(() => renderer.root.findByProps({ className: 'dsd-link' }).props.onClick());
+    assert.deepEqual(calls, [11]);
+    act(() => renderer.unmount());
+
+    const readOnly = table(source({ displayStatus: 'Changed', syncStatus: 'synced', syncError: '' }), 'readOnly');
+    assert.match(textOf(readOnly), /Doc edited since the last sync/);
+    assert.equal(readOnly.root.findAllByProps({ className: 'dsd-link' }).length, 0);
+    act(() => readOnly.unmount());
+  });
+
+  it('a failed row never shows its stored message in the status cell', () => {
+    const renderer = table(source());
+    assert.equal(JSON.stringify(renderer.toJSON()).includes(RAW), false);
+    act(() => renderer.unmount());
+  });
+});
+
+describe('SourceHealthSummary fourth count', () => {
+  const labels = (renderer: TestRenderer.ReactTestRenderer): string[] => renderer.root.findAllByProps({ className: 'dsd-stat__label' })
+    .map((node) => node.children.join(''));
+
+  it('shows Changed only when nothing needs attention and a Doc has changed', () => {
+    const quiet = mount(createElement(SourceHealthSummary, {
+      summary: summary({ attention: 0, byStatus: { Synced: 2, Syncing: 1, Changed: 1, Error: 0, Linked: 0, Paused: 0, Excluded: 0 } })
+    }));
+    assert.deepEqual(labels(quiet), ['Linked Docs', 'Synced', 'Syncing', 'Changed']);
+    act(() => quiet.unmount());
+
+    const failing = mount(createElement(SourceHealthSummary, {
+      summary: summary({ byStatus: { Synced: 2, Syncing: 1, Changed: 1, Error: 1, Linked: 0, Paused: 0, Excluded: 0 } })
+    }));
+    assert.deepEqual(labels(failing), ['Linked Docs', 'Synced', 'Syncing', 'Needs attention']);
+    act(() => failing.unmount());
+  });
+});
+
+describe('SourceToastStack', () => {
+  it('renders nothing when empty, and each toast as a status with its link and a dismiss button', () => {
+    const empty = mount(createElement(SourceToastStack, { toasts: [], onDismiss() {} }));
+    assert.equal(empty.toJSON(), null);
+    act(() => empty.unmount());
+
+    const dismissed: string[] = [];
+    const renderer = mount(createElement(SourceToastStack, {
+      toasts: [
+        { id: 'result-11', tone: 'success', title: 'Alpha synced', message: 'The post now matches the Doc.', link: { label: 'Edit post', href: 'post.php?post=11' } },
+        { id: 'large-12', tone: 'info', title: 'Beta is large', message: 'It syncs in parts.' }
+      ],
+      onDismiss: (id: string) => dismissed.push(id)
+    }));
+    assert.equal(renderer.root.findByProps({ role: 'region' }).props['aria-label'], 'Notifications');
+    assert.equal(renderer.root.findAllByProps({ role: 'status' }).length, 2);
+    assert.equal(renderer.root.findAllByType('a').length, 1);
+    act(() => renderer.root.findAllByProps({ 'aria-label': 'Dismiss notification' })[1].props.onClick());
+    assert.deepEqual(dismissed, ['large-12']);
     act(() => renderer.unmount());
   });
 });

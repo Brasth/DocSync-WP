@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import type { SourceRecord } from '../../api';
-import { syncSettingsUrl } from './source-status';
+import { syncLockMessage, syncSettingsUrl } from './source-status';
 
 const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
 
@@ -74,6 +74,8 @@ export type RowMenuItem =
       href?: string;
       external?: boolean;
       danger?: boolean;
+      /** Why the item cannot be used right now; the item stays in the menu, greyed out. */
+      lockedReason?: string;
       onSelect?: () => void;
     };
 
@@ -196,12 +198,18 @@ export const RowMenu = ({
 
             return (
               <button
-                className={className}
+                aria-disabled={item.lockedReason ? 'true' : undefined}
+                className={item.lockedReason ? `${className} is-locked` : className}
                 key={item.key}
                 onClick={() => {
+                  if (item.lockedReason) {
+                    return;
+                  }
+
                   close(false);
                   item.onSelect?.();
                 }}
+                title={item.lockedReason}
                 role="menuitem"
                 tabIndex={-1}
                 type="button"
@@ -220,19 +228,22 @@ type SourceRowMenuProps = {
   source: SourceRecord;
   title: string;
   disabled?: boolean;
+  /** A sync is queued or running: the items that would change the link are locked. */
+  locked?: boolean;
   onChangeDoc: (source: SourceRecord) => void;
   onDetach: (source: SourceRecord) => void;
 };
 
 /** Exactly: Edit post, Open Google Doc, Change Google Doc…, Sync settings…, Detach from Google Doc…. */
-export const SourceRowMenu = ({ source, title, disabled = false, onChangeDoc, onDetach }: SourceRowMenuProps): JSX.Element => {
+export const SourceRowMenu = ({ source, title, disabled = false, locked = false, onChangeDoc, onDetach }: SourceRowMenuProps): JSX.Element => {
+  const lockedReason = locked ? syncLockMessage() : undefined;
   const items: RowMenuItem[] = [
     { kind: 'item', key: 'edit', label: __('Edit post', TEXT_DOMAIN), icon: <EditIcon />, href: source.editUrl },
     { kind: 'item', key: 'open', label: __('Open Google Doc', TEXT_DOMAIN), icon: <ExternalIcon />, href: source.googleDocUrl, external: true },
-    { kind: 'item', key: 'change', label: __('Change Google Doc…', TEXT_DOMAIN), icon: <SwapIcon />, onSelect: () => onChangeDoc(source) },
+    { kind: 'item', key: 'change', label: __('Change Google Doc…', TEXT_DOMAIN), icon: <SwapIcon />, lockedReason, onSelect: () => onChangeDoc(source) },
     { kind: 'item', key: 'settings', label: __('Sync settings…', TEXT_DOMAIN), icon: <SettingsSunIcon />, href: syncSettingsUrl(source.editUrl) },
     { kind: 'divider', key: 'divider' },
-    { kind: 'item', key: 'detach', label: __('Detach from Google Doc…', TEXT_DOMAIN), icon: <CrossIcon />, danger: true, onSelect: () => onDetach(source) }
+    { kind: 'item', key: 'detach', label: __('Detach from Google Doc…', TEXT_DOMAIN), icon: <CrossIcon />, danger: true, lockedReason, onSelect: () => onDetach(source) }
   ];
 
   return (

@@ -555,7 +555,7 @@ try {
 
 	foreach ( $default['sources'] as $index => $row ) {
 		$old_shape = $expected['sources'][ $index ];
-		$compatible = $compatible && array_intersect_key( $row, $old_shape ) === $old_shape && array() === array_diff( array_keys( $row ), array_keys( $old_shape ), array( 'displayStatus', 'reasonCode', 'ownerId', 'readOnly' ) );
+		$compatible = $compatible && array_intersect_key( $row, $old_shape ) === $old_shape && array() === array_diff( array_keys( $row ), array_keys( $old_shape ), array( 'displayStatus', 'reasonCode', 'remoteModifiedTime', 'ownerId', 'readOnly' ) );
 	}
 
 	j3_ok( $compatible, 'every existing source field unchanged; only displayStatus, reasonCode, ownerId, readOnly added' );
@@ -611,7 +611,7 @@ try {
 		unset( $new_item['ownerId'], $new_item['readOnly'] );
 
 		if ( isset( $new_item['provenance']['source'] ) ) {
-			unset( $new_item['provenance']['source']['displayStatus'], $new_item['provenance']['source']['reasonCode'], $new_item['provenance']['source']['ownerId'], $new_item['provenance']['source']['readOnly'] );
+			unset( $new_item['provenance']['source']['displayStatus'], $new_item['provenance']['source']['reasonCode'], $new_item['provenance']['source']['remoteModifiedTime'], $new_item['provenance']['source']['ownerId'], $new_item['provenance']['source']['readOnly'] );
 		}
 
 		$content_compatible = $content_compatible && $old_item === $new_item;
@@ -902,6 +902,7 @@ try {
 	$sources->recordRemoteModifiedTime( $post_a1, '2026-10-09T00:00:00.000Z' );
 	$rows = j3_by( j3_rest( 'GET', '/sources', null, array( 'per_page' => 100, 'search' => 'j3' ) )->get_data()['sources'], 'postId' );
 	j3_ok( 'Changed' === $rows[ $post_a1 ]['displayStatus'], 'source edited in Drive after the last sync shows Changed' );
+	j3_ok( '2026-10-09T00:00:00.000Z' === $rows[ $post_a1 ]['remoteModifiedTime'], 'a Changed source carries the Drive modified time the scan recorded' );
 	j3_ok( SourceDisplayStatus::isNewerModifiedTime( '2026-10-02T00:00:00Z', '2026-10-01T00:00:00Z' ) && ! SourceDisplayStatus::isNewerModifiedTime( '', '2026-10-01T00:00:00Z' ), 'modified-time comparison' );
 
 	// Folder rows: post counts, modified dates, and whole-subfolder exclusion.

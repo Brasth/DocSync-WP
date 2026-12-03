@@ -161,7 +161,7 @@ export const useSourcesApp = () => {
   const [hasOneTimeContent, setHasOneTimeContent] = useState(false);
   const [changeTarget, setChangeTarget] = useState<DocSourceTarget | null>(null);
   const [detachCandidate, setDetachCandidate] = useState<SourceRecord | null>(null);
-  const sourceSync = useSourceSyncProgress(setSources, setNotice);
+  const sourceSync = useSourceSyncProgress(setSources, setNotice, { toasts: true });
   const sourceModalTrigger = useRef<HTMLElement | null>(null);
   const restoreModalFocus = useRef(true);
   const requestGeneration = useRef(0);
@@ -336,8 +336,8 @@ export const useSourcesApp = () => {
         setActivationSource((current) => current?.postId === postId ? source : current);
       }
 
+      // The row itself turns to Queued, so the page notice is not repeated here.
       sourceSync.trackSourceIds([postId]);
-      setNotice({ type: 'info', message });
       speak(message);
     });
   };
@@ -576,6 +576,8 @@ export const useSourcesApp = () => {
     syncAll,
     syncOne,
     trackedSourceIds: sourceSync.trackedSourceIds,
+    toasts: sourceSync.toasts,
+    dismissToast: sourceSync.dismissToast,
     handleSourcePollingError: sourceSync.handleSourcePollingError,
     handleSourcePollingTimeout: sourceSync.handleSourcePollingTimeout,
     handleSourceStatus,

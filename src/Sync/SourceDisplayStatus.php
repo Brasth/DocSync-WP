@@ -145,7 +145,7 @@ final class SourceDisplayStatus {
 	}
 
 	/**
-	 * Add `displayStatus`, `reasonCode`, `ownerId`, and `readOnly` to a formatted source.
+	 * Add `displayStatus`, `reasonCode`, `remoteModifiedTime`, `ownerId`, and `readOnly` to a formatted source.
 	 *
 	 * Existing keys are left untouched. `readOnly` is a UI hint for Everyone's
 	 * rows; it does not change what legacy routes accept.
@@ -166,10 +166,11 @@ final class SourceDisplayStatus {
 			$this->remoteChanged( $post_id, (string) ( $formatted['googleModifiedTime'] ?? '' ) )
 		);
 
-		$formatted['displayStatus'] = $state['displayStatus'];
-		$formatted['reasonCode']    = $state['reasonCode'];
-		$formatted['ownerId']       = $owner;
-		$formatted['readOnly']      = $owner !== $viewer_id;
+		$formatted['displayStatus']      = $state['displayStatus'];
+		$formatted['reasonCode']         = $state['reasonCode'];
+		$formatted['remoteModifiedTime'] = $post_id > 0 ? $this->sources->getRemoteModifiedTime( $post_id ) : '';
+		$formatted['ownerId']            = $owner;
+		$formatted['readOnly']           = $owner !== $viewer_id;
 
 		return $formatted;
 	}
