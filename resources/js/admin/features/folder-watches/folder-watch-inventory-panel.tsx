@@ -145,13 +145,14 @@ export const FolderWatchInventoryPanel = ({
       return (
         <Fragment>
           <a href={doc.editUrl || doc.postLink || undefined}>{doc.postTitle || __('Untitled post', TEXT_DOMAIN)}</a>
-          {doc.postStatus ? <span className="dsd-m"> · {postStatusLabel(doc.postStatus)}</span> : null}
+          {doc.postStatus ? ' ' : null}
+          {doc.postStatus ? <span className="dsd-m">{`· ${postStatusLabel(doc.postStatus)}`}</span> : null}
         </Fragment>
       );
     }
 
     if (doc.status === 'Error') {
-      return <span className="dsd-m dsd-tone-error">{__('Not created', TEXT_DOMAIN)} · {reasonLabel(doc.reasonCode)}</span>;
+      return <span className="dsd-m dsd-tone-error">{`${__('Not created', TEXT_DOMAIN)} · ${reasonLabel(doc.reasonCode)}`}</span>;
     }
 
     return <span className="dsd-m">—</span>;
@@ -352,10 +353,10 @@ export const FolderWatchInventoryPanel = ({
               ) : null}
             </th>
             <th>{__('Name', TEXT_DOMAIN)}</th>
-            <th style={{ width: '110px' }}>{__('Modified', TEXT_DOMAIN)}</th>
-            <th style={{ width: '230px' }}>{__('WordPress post', TEXT_DOMAIN)}</th>
-            <th style={{ width: '130px' }}>{__('Sync', TEXT_DOMAIN)}</th>
-            <th style={{ width: '34px' }}><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
+            <th className="dsd-ex__modified">{__('Modified', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__post">{__('WordPress post', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__sync">{__('Sync', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__actions"><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -403,8 +404,8 @@ export const FolderWatchInventoryPanel = ({
                   </a>
                 </td>
                 <td className="dsd-m dsd-num">
-                  {formatBoardDay(doc.modifiedTime) || '—'}
-                  {doc.status === 'Changed' ? <span className="dsd-edited"> · {__('edited', TEXT_DOMAIN)}</span> : null}
+                  {`${formatBoardDay(doc.modifiedTime) || '—'}${doc.status === 'Changed' ? ' ' : ''}`}
+                  {doc.status === 'Changed' ? <span className="dsd-edited">{`· ${__('edited', TEXT_DOMAIN)}`}</span> : null}
                 </td>
                 <td className="dsd-post-cell">{postCell(doc)}</td>
                 <td>

@@ -12,8 +12,8 @@ type IconProps = { size?: number };
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
 /* Icons copied from the Journey 3 boards. */
-export const SyncIcon = ({ size = 16 }: IconProps): JSX.Element => (
-  <svg aria-hidden="true" height={size} viewBox="0 0 24 24" width={size} {...stroke}><path d="M21 12a9 9 0 11-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
+export const SyncIcon = ({ size = 16, width = 2 }: IconProps & { width?: number }): JSX.Element => (
+  <svg aria-hidden="true" height={size} viewBox="0 0 24 24" width={size} {...stroke} strokeWidth={width}><path d="M21 12a9 9 0 11-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
 );
 
 export const ActivityIcon = (): JSX.Element => (

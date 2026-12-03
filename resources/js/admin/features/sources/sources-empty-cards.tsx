@@ -93,8 +93,25 @@ export const SourcesEmptyCards = ({
     <div className="dsd-empty__footer">
       {canLinkExisting ? (
         <span className="dsd-tone-muted">
-          {__('Already have posts that came from Google Docs?', TEXT_DOMAIN)}{' '}
-          <button className="dsd-link-button" onClick={onLinkExisting} type="button">{__('Link existing posts', TEXT_DOMAIN)}</button>
+          {/* An inline link in the sentence's own text run, as the board draws it. */}
+          {`${__('Already have posts that came from Google Docs?', TEXT_DOMAIN)} `}
+          <a
+            className="dsd-link-button"
+            href="#link-existing-posts"
+            onClick={(event) => {
+              event.preventDefault();
+              onLinkExisting();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === ' ') {
+                event.preventDefault();
+                onLinkExisting();
+              }
+            }}
+            role="button"
+          >
+            {__('Link existing posts', TEXT_DOMAIN)}
+          </a>
         </span>
       ) : <span />}
       <span className="dsd-meta">

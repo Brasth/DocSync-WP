@@ -65,7 +65,14 @@ const GoogleRowActions = ({ source, mode, context }: { source: SourceRecord; mod
   const title = postLabel(source.postTitle, source.postId);
 
   if (mode === 'readOnly') {
-    return <div className="dsd-owner-note">{__('Synced by another user', TEXT_DOMAIN)}</div>;
+    return (
+      <div className="dsd-owner-note">
+        {source.syncOwnerDisplayName
+          /* translators: %s: display name of the user whose Google account syncs the Doc. */
+          ? sprintf(__('Synced by %s', TEXT_DOMAIN), source.syncOwnerDisplayName)
+          : __('Synced by another user', TEXT_DOMAIN)}
+      </div>
+    );
   }
 
   return (
@@ -105,15 +112,16 @@ const GoogleRow = ({ row, source, mode, context }: { row: Extract<SourcesContent
 
   return (
     <tr className={waiting ? 'is-waiting' : undefined}>
-      <td className={status === 'Error' && !waiting ? 'is-error-rail' : undefined}>
+      <td className={status === 'Error' && !waiting && mode !== 'readOnly' ? 'is-error-rail' : undefined}>
         <a className="dsd-row-title" href={source.editUrl}>{title}</a>
         <div className="dsd-row-meta">
-          {[typeLabel(context, source.postType), postStatusLabel(source.postStatus)].filter(Boolean).join(' · ')}
           {folderName && source.folderWatchId ? (
             <Fragment>
-              {' · '}{__('from', TEXT_DOMAIN)}{' '}<a href={folderDetailUrl(source.folderWatchId)}>{folderName}</a>
+              {/* One text node, so the browser shapes the line as a single run. */}
+              {`${[typeLabel(context, source.postType), postStatusLabel(source.postStatus), __('from', TEXT_DOMAIN)].filter(Boolean).join(' · ')} `}
+              <a href={folderDetailUrl(source.folderWatchId)}>{folderName}</a>
             </Fragment>
-          ) : null}
+          ) : [typeLabel(context, source.postType), postStatusLabel(source.postStatus)].filter(Boolean).join(' · ')}
         </div>
       </td>
       <td>
@@ -311,13 +319,13 @@ export const SourceErrorBanner = ({ source, phone, busy, postTypeLabel, onRetry 
     return (
       <section className="dsd-alert dsd-alert--phone" role="alert">
         <p className="dsd-alert__text">
-          <strong>{title}</strong>{' '}
-          {sprintf(
+          <strong>{title}</strong>
+          {` ${sprintf(
             /* translators: 1: short failure reason, 2: post type such as "page". */
             __('can\'t sync: %1$s Your %2$s is unchanged.', TEXT_DOMAIN),
             reasonShort(source.reasonCode),
             (postTypeLabel || __('post', TEXT_DOMAIN)).toLowerCase()
-          )}
+          )}`}
         </p>
         <div className="dsd-alert__buttons">
           <button className="dsd-btn" disabled={busy} onClick={() => onRetry(source.postId)} type="button">{__('Retry', TEXT_DOMAIN)}</button>
@@ -331,12 +339,13 @@ export const SourceErrorBanner = ({ source, phone, busy, postTypeLabel, onRetry 
     <section className="dsd-alert" role="alert">
       <WarningIcon />
       <p className="dsd-alert__text">
-        <strong>{title}</strong>{' '}
-        {sprintf(
+        <strong>{title}</strong>
+        {/* One text node, so the browser shapes the sentence as a single run. */}
+        {` ${sprintf(
           /* translators: %s: failure reason sentence. */
           __('can\'t sync — %s Your WordPress content is untouched.', TEXT_DOMAIN),
           reasonSentence(source.reasonCode)
-        )}
+        )}`}
       </p>
       <button className="dsd-btn dsd-btn--small" disabled={busy} onClick={() => onRetry(source.postId)} type="button">{__('Retry', TEXT_DOMAIN)}</button>
       <a className="dsd-alert__details" href={logsUrl(source.postId)}>{__('Details', TEXT_DOMAIN)}</a>

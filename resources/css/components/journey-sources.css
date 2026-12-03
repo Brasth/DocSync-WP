@@ -95,6 +95,11 @@
   color: #fff;
 }
 
+/* The Folders header button is drawn without the lift the Sources one has. */
+.docsync-wp-daily .dsd-btn--primary.dsd-btn--flat {
+  box-shadow: none;
+}
+
 .docsync-wp-daily .dsd-btn--primary:hover {
   background: #0f4dad;
   border-color: #0f4dad;
@@ -135,6 +140,10 @@
   color: #0f4dad;
 }
 
+.docsync-wp-daily a.dsd-link-button {
+  text-decoration: none;
+}
+
 /* Search (.input) */
 .docsync-wp-daily .dsd-search {
   display: inline-flex;
@@ -157,7 +166,7 @@
   color: #17202a;
   font: inherit;
   font-size: 13px;
-  line-height: normal;
+  line-height: 1.5;
   margin: 0;
   min-height: 38px;
   padding: 0 12px 0 36px;
@@ -533,12 +542,12 @@
   position: absolute;
   right: 16px;
   top: 54px;
-  width: 230px;
+  width: 232px;
   z-index: 3;
 }
 
 .docsync-wp-daily .dsd-menu--folder {
-  width: 220px;
+  width: 222px;
 }
 
 .docsync-wp-daily .dsd-mi {
@@ -760,6 +769,11 @@
   display: flex;
   justify-content: space-between;
   padding: 14px 16px;
+}
+
+/* Chip placeholders sit at the top of the taller search placeholder's row. */
+.docsync-wp-daily .dsd-loading-toolbar .dsd-toolbar__group {
+  align-items: flex-start;
 }
 
 /* Disconnected (Sources-Disconnected) */

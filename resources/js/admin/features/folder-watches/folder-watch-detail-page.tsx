@@ -83,8 +83,7 @@ const DriveLink = ({ watch }: { watch: FolderWatchRecord }): JSX.Element | null 
 
   return (
     <a className="dsd-link" href={watch.webViewLink} rel="noreferrer" target="_blank">
-      {__('Open in Drive', TEXT_DOMAIN)}
-      {' ↗'}
+      {`${__('Open in Drive', TEXT_DOMAIN)} ↗`}
     </a>
   );
 };
@@ -216,10 +215,7 @@ export const FolderWatchDetailView = ({
               paused ? (
                 <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onResume} type="button">{__('Resume', TEXT_DOMAIN)}</button>
               ) : (
-                <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onScan} type="button">
-                  <SyncIcon size={14} />
-                  {__('Scan now', TEXT_DOMAIN)}
-                </button>
+                <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onScan} type="button">{__('Scan now', TEXT_DOMAIN)}</button>
               )
             ) : null}
             <button aria-expanded={settingsOpen} className="dsd-btn" disabled={busy} onClick={onToggleSettings} type="button">{__('Settings', TEXT_DOMAIN)}</button>
@@ -265,6 +261,7 @@ export const FolderWatchDetailView = ({
           {readOnly && watch.ownerDisplayName ? <p className="dsd-meta">{watch.ownerDisplayName}</p> : null}
           <div className="dsd-folder-detail__props">
             <DriveLink watch={watch} />
+            <span aria-hidden="true" className="dsd-props__sep">|</span>
             {form}
           </div>
         </div>
@@ -278,7 +275,7 @@ export const FolderWatchDetailView = ({
               )}
               <button className="dsd-btn dsd-btn--danger" disabled={busy} onClick={onStopRequest} type="button">{__('Stop watching…', TEXT_DOMAIN)}</button>
               <button className="dsd-btn dsd-btn--primary" disabled={busy || paused} onClick={onScan} type="button">
-                <SyncIcon size={14} />
+                <SyncIcon size={14} width={2.5} />
                 {__('Scan now', TEXT_DOMAIN)}
               </button>
             </div>

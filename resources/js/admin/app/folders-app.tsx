@@ -1,4 +1,4 @@
-import { createElement, useEffect, useLayoutEffect, useMemo } from '@wordpress/element';
+import { createElement, Fragment, useEffect, useLayoutEffect, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import type { FolderStopMembers, FolderWatchRecord } from '../api';
@@ -82,14 +82,24 @@ export const FoldersApp = (): JSX.Element => {
       <PlusIcon size={18} />
     </button>
   ) : (
-    <button
-      aria-disabled={!canWatch}
-      className={`dsd-btn dsd-btn--primary${workspace ? '' : ' is-inert'}`}
-      onClick={openWatchFolder}
-      type="button"
-    >
-      {__('Watch a folder', TEXT_DOMAIN)}
-    </button>
+    <Fragment>
+      <button
+        aria-disabled={!canWatch}
+        className={`dsd-btn${workspace ? '' : ' is-inert'}`}
+        onClick={() => canWatch && app.openSourceModal('document')}
+        type="button"
+      >
+        {__('Add content', TEXT_DOMAIN)}
+      </button>
+      <button
+        aria-disabled={!canWatch}
+        className={`dsd-btn dsd-btn--primary dsd-btn--flat${workspace ? '' : ' is-inert'}`}
+        onClick={openWatchFolder}
+        type="button"
+      >
+        <PlusIcon />{__('Watch a folder', TEXT_DOMAIN)}
+      </button>
+    </Fragment>
   );
 
   const body = (): JSX.Element => {
