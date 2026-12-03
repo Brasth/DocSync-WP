@@ -360,7 +360,8 @@ describe('SourceToastStack', () => {
       onDismiss: (id: string) => dismissed.push(id)
     }));
     assert.equal(renderer.root.findByProps({ role: 'region' }).props['aria-label'], 'Notifications');
-    assert.equal(renderer.root.findAllByProps({ role: 'status' }).length, 2);
+    assert.equal(renderer.root.findAllByProps({ role: 'status' }).length, 0);
+    assert.equal(renderer.root.findAllByProps({ 'aria-label': 'Dismiss notification' }).length, 2);
     assert.equal(renderer.root.findAllByType('a').length, 1);
     act(() => renderer.root.findAllByProps({ 'aria-label': 'Dismiss notification' })[1].props.onClick());
     assert.deepEqual(dismissed, ['large-12']);
@@ -464,7 +465,7 @@ describe('FolderWatchSettingsSections', () => {
     act(() => publish.props.onChange());
     const subfolders = renderer.root.find((node) => node.type === 'input' && node.props.type === 'checkbox');
     act(() => subfolders.props.onChange({ currentTarget: { checked: false } }));
-    const schedule = renderer.root.find((node) => node.type === 'select' && node.props['aria-label'] === 'Folder schedule');
+    const schedule = renderer.root.find((node) => node.type === 'select' && node.findAllByProps({ value: 'weekly' }).length > 0);
     act(() => schedule.props.onChange({ currentTarget: { value: 'weekly' } }));
     assert.deepEqual(calls.drafts.map((draft) => [draft.postStatus, draft.includeSubfolders, draft.syncInterval]), [
       ['publish', true, 'site'],

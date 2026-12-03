@@ -1,6 +1,20 @@
 # Project Changelog
 
-Last updated: 2026-07-11
+Last updated: 2026-12-03
+
+## 2026-12-03 - Journey 3 daily work: Sources and Folders
+
+- brought Sources, Folders, Folder detail and their phone layouts to the approved design boards, checked by a same-browser pixel comparison with owner-approved differences recorded in `plans/261203-2111-journey-3-close-out/reports/parity-results.md`
+- added the folder settings drawer; settings still autosave, and a failed save restores the previous value
+- Sources shows Queued and running syncs with percent and step, locks Sync now, Change Google Doc and Detach while a sync runs, says when a Changed Doc was edited, counts Changed in the health card, and reports results in corner toasts
+- Folders shows the Drive parent path, folder dates and post counts, and can exclude or include a whole subfolder
+- the account panel shows when Google signed the user out
+- additive REST fields only: `cronHealth.nextRunAt`, `syncOwnerDisplayName`, `remoteModifiedTime`, folder `parentPath`, and the sign-out time
+
+Unresolved:
+
+- the Sources syncing board and the Sources main board disagree on page layout, so the syncing board was checked by region instead of by the whole image
+- not yet exercised against a real Google account or inside a live WordPress admin page
 
 ## 2026-07-11 - Role-aware product activation workspace
 

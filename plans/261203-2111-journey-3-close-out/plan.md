@@ -41,11 +41,11 @@ Activity, post editor, Dashboard surfaces and the watch-folder dialog. Each has 
 
 | # | Phase | Effort (estimate) | Status |
 |---|-------|--------|--------|
-| 1 | [Branch and commit](./phase-01-branch-and-commit.md) | 2-3h | pending |
-| 2 | [Meet the pixel parity gate](./phase-02-parity-gate.md) | 10-16h | gate met 2026-12-03 (9 of 9 boards pass; uncommitted, awaiting review) |
-| 3 | [Folder settings drawer (3.8)](./phase-03-folder-settings-drawer.md) | 5-8h | built 2026-12-03 (board 3.8 passes; uncommitted) |
-| 4 | [Syncing state (3.9)](./phase-04-syncing-state.md) | 6-10h | built 2026-12-03 (uncommitted; board 3.9 is not gated whole-image, see parity results) |
-| 5 | [Docs, review and PR](./phase-05-docs-review-pr.md) | 3-5h | pending |
+| 1 | [Branch and commit](./phase-01-branch-and-commit.md) | 2-3h | done (PRs 88, 89 and 90 merged to main, 2026-12-03) |
+| 2 | [Meet the pixel parity gate](./phase-02-parity-gate.md) | 10-16h | gate met 2026-12-03; merged |
+| 3 | [Folder settings drawer (3.8)](./phase-03-folder-settings-drawer.md) | 5-8h | built 2026-12-03 (board 3.8 passes); merged |
+| 4 | [Syncing state (3.9)](./phase-04-syncing-state.md) | 6-10h | built 2026-12-03; merged (board 3.9 is not gated whole-image, see parity results) |
+| 5 | [Docs, review and PR](./phase-05-docs-review-pr.md) | 3-5h | done, not yet committed |
 
 Phases 3 and 4 touch different files (Folders versus Sources) and can run in parallel after Phase 1.
 

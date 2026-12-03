@@ -215,6 +215,7 @@ export const RowMenu = ({
                 type="button"
               >
                 {item.icon}{item.label}
+                {item.lockedReason ? <span className="screen-reader-text">{item.lockedReason}</span> : null}
               </button>
             );
           })}

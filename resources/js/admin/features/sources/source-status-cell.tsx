@@ -101,11 +101,14 @@ type SyncButtonProps = {
 export const SyncNowButton = ({ locked, busy, onSync, tipId }: SyncButtonProps): JSX.Element => {
   const [tipOpen, setTipOpen] = useState(false);
 
+  // The wrapper is always there, so locking the row does not remount a focused button.
   if (!locked) {
     return (
-      <button aria-label={__('Sync now', TEXT_DOMAIN)} className="dsd-ic" disabled={busy} onClick={onSync} type="button">
-        <SyncIcon />
-      </button>
+      <span className="dsd-lock">
+        <button aria-label={__('Sync now', TEXT_DOMAIN)} className="dsd-ic" disabled={busy} onClick={onSync} type="button">
+          <SyncIcon />
+        </button>
+      </span>
     );
   }
 

@@ -25,6 +25,8 @@ type Props = {
   saveError: string;
   watch: FolderWatchRecord;
   onDraftChange: (draft: FolderWatchEditDraft) => void;
+  /** The drawer has no trigger of its own, so the page says where focus goes when it closes. */
+  onCloseAutoFocus?: (event: Event) => void;
   onOpenChange: (open: boolean) => void;
   onPause: () => void;
   onResume: () => void;
@@ -84,6 +86,7 @@ export const FolderWatchSettingsSections = ({
   onStopRequest
 }: SectionProps): JSX.Element => {
   const config = getAdminConfig();
+  // While a save is in flight the controls stay enabled, so keyboard focus is not thrown away; changes are ignored instead.
   const locked = busy || readOnly;
   const paused = watch.status === 'paused';
   const canChooseElementor = config.elementorAvailable && config.elementorSyncEnabled;
@@ -118,7 +121,8 @@ export const FolderWatchSettingsSections = ({
     <label className={draft.postStatus === value ? 'dsd-drawer__opt is-on' : 'dsd-drawer__opt'}>
       <input
         checked={draft.postStatus === value}
-        disabled={locked}
+        aria-disabled={busy || undefined}
+        disabled={readOnly}
         name="dsd-drawer-post-status"
         onChange={() => change({ ...draft, postStatus: value })}
         type="radio"
@@ -131,10 +135,25 @@ export const FolderWatchSettingsSections = ({
   const outputOption = (elementor: boolean, label: string): JSX.Element => (
     <button
       aria-checked={draft.elementorSync === elementor}
+      aria-disabled={busy || undefined}
       className={draft.elementorSync === elementor ? 'is-on' : undefined}
-      disabled={locked}
+      disabled={readOnly}
       onClick={() => change({ ...draft, elementorSync: elementor })}
+      onKeyDown={(event) => {
+        // A radio group moves with the arrow keys; the two options are each other's sibling.
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+          event.preventDefault();
+          const other = event.currentTarget.nextElementSibling ?? event.currentTarget.previousElementSibling;
+
+          if (other instanceof HTMLElement) {
+            other.focus();
+          }
+
+          change({ ...draft, elementorSync: !elementor });
+        }
+      }}
       role="radio"
+      tabIndex={draft.elementorSync === elementor ? 0 : -1}
       type="button"
     >
       {label}
@@ -162,8 +181,9 @@ export const FolderWatchSettingsSections = ({
         </div>
         <label className="dsd-drawer__check">
           <input
+            aria-disabled={busy || undefined}
             checked={draft.includeSubfolders}
-            disabled={locked}
+            disabled={readOnly}
             onChange={(event) => change({ ...draft, includeSubfolders: event.currentTarget.checked })}
             type="checkbox"
           />
@@ -192,8 +212,8 @@ export const FolderWatchSettingsSections = ({
           <span className="dsd-drawer__lbl">{__('Layout', TEXT_DOMAIN)}</span>
           <span className="dsd-drawer__sel">
             <select
-              aria-label={__('Layout', TEXT_DOMAIN)}
-              disabled={locked}
+              aria-disabled={busy || undefined}
+              disabled={readOnly}
               onChange={(event) => change(elementorLayout
                 ? { ...draft, elementorPreset: event.currentTarget.value }
                 : { ...draft, layoutPreset: event.currentTarget.value })}
@@ -220,8 +240,8 @@ export const FolderWatchSettingsSections = ({
           <span className="dsd-drawer__lbl">{__('Check for new Docs and re-sync', TEXT_DOMAIN)}</span>
           <span className="dsd-drawer__sel">
             <select
-              aria-label={__('Folder schedule', TEXT_DOMAIN)}
-              disabled={locked}
+              aria-disabled={busy || undefined}
+              disabled={readOnly}
               onChange={(event) => change({ ...draft, syncInterval: event.currentTarget.value })}
               value={draft.syncInterval}
             >
@@ -273,6 +293,7 @@ export const FolderWatchSettingsDrawer = ({
   readOnly,
   saveError,
   watch,
+  onCloseAutoFocus,
   onDraftChange,
   onOpenChange,
   onPause,
@@ -284,7 +305,7 @@ export const FolderWatchSettingsDrawer = ({
       <Dialog.Portal>
         {/* The panel sits inside the overlay so the overlay is the only viewport-fixed layer. */}
         <Dialog.Overlay className="dsd-drawer__overlay">
-        <Dialog.Content aria-busy={busy} aria-describedby={undefined} className="docsync-wp-daily dsd-drawer">
+        <Dialog.Content aria-busy={busy} aria-describedby={undefined} className="docsync-wp-daily dsd-drawer" onCloseAutoFocus={onCloseAutoFocus}>
           <div className="dsd-drawer__head">
             <div>
               <Dialog.Title asChild><h2>{__('Folder settings', TEXT_DOMAIN)}</h2></Dialog.Title>

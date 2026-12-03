@@ -123,6 +123,9 @@ export const useSourceSyncProgress = (setSources: SetSources, setNotice: SetNoti
     const message = __('Still syncing. Refresh sources to check again later.', 'brasth-document-sync-for-google-docs');
 
     stopTrackingSource(postId);
+    // Nothing will report this sync's result any more, so the promise in the large-Doc toast goes with it.
+    largeDocAnnounced.current.delete(postId);
+    dismissToast(`large-${postId}`);
     setNotice({ type: 'warning', message });
     speak(message);
   };
