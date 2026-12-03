@@ -31,7 +31,10 @@ type Props = {
   onDismiss: (id: string) => void;
 };
 
-/** Sync results, stacked in the corner of Sources. They stay until dismissed and never animate. */
+/**
+ * Sync results, stacked in the corner of Sources. They stay until dismissed and never animate.
+ * The caller announces each toast through `@wordpress/a11y`, so the items are not live regions.
+ */
 export const SourceToastStack = ({ toasts, onDismiss }: Props): JSX.Element | null => {
   if (toasts.length === 0) {
     return null;
@@ -40,7 +43,7 @@ export const SourceToastStack = ({ toasts, onDismiss }: Props): JSX.Element | nu
   return (
     <div aria-label={__('Notifications', TEXT_DOMAIN)} className="dsd-toasts" role="region">
       {toasts.map((toast) => (
-        <div className={`dsd-toast dsd-toast--${toast.tone}`} key={toast.id} role="status">
+        <div className={`dsd-toast dsd-toast--${toast.tone}`} key={toast.id}>
           <ToneIcon tone={toast.tone} />
           <div className="dsd-toast__body">
             <strong>{toast.title}</strong>

@@ -24,7 +24,7 @@ Use this guide for Brasth Document Sync admin UI work. The product direction is 
   - Card background: white.
   - Raised surface: dialogs, toasts, command consoles.
   - Subtle surface: filters, empty panels, disclosure bodies, status blocks.
-- Use `--docsync-radius-sm`, `--docsync-radius-md`, and `--docsync-radius-pill`.
+- Radius follows the Layout rule below. The `--docsync-radius-sm` (6px), `--docsync-radius-md` (8px), and `--docsync-radius-pill` (999px) tokens hold the older values and are being retired; do not use them on new screens.
 - Use `--docsync-motion-fast`, `--docsync-motion-normal`, and `--docsync-motion-ease` for CSS motion.
 
 ## Typography
@@ -38,7 +38,10 @@ Use this guide for Brasth Document Sync admin UI work. The product direction is 
 ## Layout
 
 - Use a 16px rhythm for page sections and 12px rhythm inside compact panels.
-- Default card radius is 8px. Small controls may use 6px. Pills use full radius.
+- Radius: controls and pills 4px, cards and dialogs 6px, progress and health bars 2px.
+- The daily-work screens (`journey-sources.css`, `journey-folders.css`, `journey-folder-settings-drawer.css`) follow that rule. These stylesheets still use the older radius tokens: Setup (`setup-panel.css`, `setup-settings.css`), Sync Activity (`sync-logs.css`), the Doc source modal and Drive browser (`doc-source-modal*.css`, `doc-source-tabs.css`, `drive-browser*.css`, `advanced-source.css`), the post sync box (`post-sync-box.css`), and the shared layer (`base.css`, `primitives.css`, `admin-shell.css`, and the older `sources-table.css` and `folder-watches.css`).
+- Use solid colours only; no gradients on surfaces or controls.
+- One heading per card, with at most one sentence under it.
 - Do not put cards inside cards. Use sections, disclosure rows, or subtle surfaces inside panels.
 - Tables should preserve hierarchy: primary entity first, supporting metadata second, status/progress third, actions last.
 - Command rows should start with search or the main filter, then narrow filters, with actions on the right on desktop and stacked on mobile.
@@ -56,6 +59,7 @@ Use this guide for Brasth Document Sync admin UI work. The product direction is 
 - Skeletons and loading states should keep layout stable.
 - Empty states must distinguish no data, filtered empty, loading, and recovery paths.
 - Notices and toasts use semantic colors, visible action areas, and reduced-motion progress.
+- Row actions stay visible as icon buttons. Hover may add emphasis, but never hide an action until hover, and never remove an action that is temporarily unavailable: lock it and say why.
 
 ## Modal And Drive Browser
 
@@ -95,6 +99,12 @@ Use this guide for Brasth Document Sync admin UI work. The product direction is 
 - Status pills use the seven display states (`Synced`, `Syncing`, `Changed`, `Error`, `Linked`, `Paused`, `Excluded`) with safe reason copy. Keep stored `syncStatus` separate. Reconnect banners target the current user's reconnect-required rows only; a valid refresh token after access expiry is still connected.
 - Sources rows show target title, Google/provenance identity, status/progress, last sync, then role-appropriate actions. Read-only Everyone's rows show an owner note instead of sync menus.
 - Folders is the watch management surface. Prefer compact watch rows, per-watch settings that autosave, and busy/read-only locks for non-owners. Inventory selection covers loaded IDs only; never imply select-all over unloaded or capped pages. Selected actions batch up to 50 IDs and report partial outcomes honestly. Stop-watch copy must distinguish keep (drop folder association/watch interval; preserve Google link, owner, post overrides, site interval possibly off) from detach (remove Google link/schedule association; preserve posts, media, revisions).
+- Folder settings open in a right-side drawer (full width at 600px and below), from **Manage Docs & settings** in the Folders list menu or the phone Settings button. Settings still autosave: the footer reads "Applies from the next scan." with one Close button, and there is no Cancel or Save. A failed save puts the previous value back and shows the error inside the drawer. Non-owners see the drawer read-only, without Pause or Stop.
+- A sync that WordPress has accepted but not started shows a **Queued** pill (display state stays `Syncing`, from `syncStep` `queued`) and says what it is waiting for. A running sync shows a blue row rail, a 6px bar with a tabular percent, and the stored step message. Show no page count, time estimate, or change summary: the plugin does not have them.
+- While a row is queued or syncing, Sync now and the menu items that change the link (Change Google Doc, Detach) stay visible but locked, with "Locked while this sync runs. It finishes on its own; no need to stay." as the tooltip or title.
+- A Changed row says when the Doc was edited (`remoteModifiedTime`) and offers Sync. The health card shows **Changed** as its fourth count only when nothing needs attention and at least one Doc has changed; otherwise it stays Needs attention.
+- The table uses a wider Status column (250px) whenever a syncing or changed row is on screen, so the detail line fits.
+- Syncs started from Sources report their result in corner toasts: success, failure (with the content-safety sentence and a Details link, never raw error text), and a one-time "syncs in parts" note for large Docs. Toasts stay until dismissed, show at most three, do not animate, and are announced through `@wordpress/a11y`.
 - First-source success must offer **Open draft** as primary and Sources as secondary. Failure copy must state content safety, likely recovery owner, and one retry/recovery action.
 - Do not redesign Activity, Setup, Add Content, import, or the post metabox under this daily-work surface.
 - Logs filters use a simple default row and advanced filters in a disclosure.

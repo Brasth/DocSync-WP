@@ -137,7 +137,7 @@ Responsibilities:
 - expose operator-safe My account connect/disconnect/reconnect without Setup permissions
 - link directly to source-filtered diagnostic logs
 
-Display-state mapping lives in `src/Sync/SourceDisplayStatus.php`. The seven UI statuses are `Synced`, `Syncing`, `Changed`, `Error`, `Linked`, `Paused`, and `Excluded`. Safe reason codes stay separate from stored error strings. An owner with a stored refresh token and required scope remains locally connected after access-token expiry; reconnect guidance targets that owner's rows only. Journey 3 does not redesign Activity, Setup, Add Content, import, or the post metabox.
+Display-state mapping lives in `src/Sync/SourceDisplayStatus.php`. The seven UI statuses are `Synced`, `Syncing`, `Changed`, `Error`, `Linked`, `Paused`, and `Excluded`. Safe reason codes stay separate from stored error strings. `decorate()` also adds `remoteModifiedTime`, the Drive modified time the last folder scan recorded, which Sources shows on Changed rows. A queued sync is not a separate display state: it is `Syncing` with `syncStep` `queued`. An owner with a stored refresh token and required scope remains locally connected after access-token expiry; reconnect guidance targets that owner's rows only. Journey 3 does not redesign Activity, Setup, Add Content, import, or the post metabox.
 
 ### Folders Admin Page
 

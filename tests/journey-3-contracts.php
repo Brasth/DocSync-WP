@@ -558,7 +558,7 @@ try {
 		$compatible = $compatible && array_intersect_key( $row, $old_shape ) === $old_shape && array() === array_diff( array_keys( $row ), array_keys( $old_shape ), array( 'displayStatus', 'reasonCode', 'remoteModifiedTime', 'ownerId', 'readOnly' ) );
 	}
 
-	j3_ok( $compatible, 'every existing source field unchanged; only displayStatus, reasonCode, ownerId, readOnly added' );
+	j3_ok( $compatible, 'every existing source field unchanged; only displayStatus, reasonCode, remoteModifiedTime, ownerId, readOnly added' );
 	j3_ok( array() === array_intersect( $mine, $others ), 'mine and accessible are disjoint' );
 	j3_ok( count( $mine ) + count( $others ) === count( $all_ids ) || ! empty( $default['has_more'] ), 'mine plus accessible covers the default page' );
 	j3_ok( in_array( $post_a1, $mine, true ) && ! in_array( $post_b1, $mine, true ) && in_array( $post_b1, $others, true ), 'admin: own source in mine, editor source in accessible' );

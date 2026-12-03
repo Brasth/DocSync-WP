@@ -1,6 +1,6 @@
 import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import type { FolderStopMembers, FolderWatchRecord, UpdateFolderWatchPayload } from '../../api';
 import { RowMenu, SyncIcon, type RowMenuItem } from '../sources/source-row-menu';
@@ -50,6 +50,8 @@ export type FolderWatchDetailViewProps = {
   selectionBar?: ReactNode;
   /** Whether the settings drawer is open; the phone Settings button reflects it. */
   settingsOpen: boolean;
+  /** Receives focus when the drawer closes: the phone Settings button, or the page heading on desktop. */
+  settingsReturnRef: RefObject<HTMLElement>;
   watch: FolderWatchRecord;
   onBack: () => void;
   onDraftChange: (draft: FolderWatchEditDraft) => void;
@@ -161,6 +163,7 @@ export const FolderWatchDetailView = ({
   readOnly,
   selectionBar = null,
   settingsOpen,
+  settingsReturnRef,
   watch,
   onBack,
   onDraftChange,
@@ -224,7 +227,7 @@ export const FolderWatchDetailView = ({
                 <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onScan} type="button">{__('Scan now', TEXT_DOMAIN)}</button>
               )
             ) : null}
-            <button aria-expanded={settingsOpen} aria-haspopup="dialog" className="dsd-btn" disabled={busy} onClick={onToggleSettings} type="button">{__('Settings', TEXT_DOMAIN)}</button>
+            <button aria-expanded={settingsOpen} aria-haspopup="dialog" className="dsd-btn" disabled={busy} onClick={onToggleSettings} ref={settingsReturnRef as RefObject<HTMLButtonElement>} type="button">{__('Settings', TEXT_DOMAIN)}</button>
             {menuItems.length > 0 ? (
               <RowMenu
                 disabled={busy && !readOnly}
@@ -260,7 +263,7 @@ export const FolderWatchDetailView = ({
             <span className="dsd-fi dsd-fi--folder">
               <FolderGlyph filled size={20} />
             </span>
-            <h1>{watch.folderName}</h1>
+            <h1 ref={settingsReturnRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>{watch.folderName}</h1>
             <AttentionPill count={attentionCount} />
           </div>
           {readOnly && watch.ownerDisplayName ? <p className="dsd-meta">{watch.ownerDisplayName}</p> : null}
@@ -342,6 +345,7 @@ export const FolderWatchDetailPage = ({
   const [settingsOpen, setSettingsOpen] = useState(settingsRequested);
   const [saveError, setSaveError] = useState('');
   const mounted = useRef(false);
+  const settingsReturnRef = useRef<HTMLElement>(null);
   const [stopTarget, setStopTarget] = useState<FolderWatchRecord | null>(null);
   const requestedDraft = useRef<FolderWatchEditDraft | null>(null);
   const ownedByOther = typeof watch.ownerUserId === 'number' && watch.ownerUserId !== currentUserId;
@@ -500,11 +504,16 @@ export const FolderWatchDetailPage = ({
         readOnly={readOnly}
         selectionBar={selectionBar}
         settingsOpen={settingsOpen}
+        settingsReturnRef={settingsReturnRef}
         watch={watch}
       />
       <FolderWatchSettingsDrawer
         busy={busy}
         draft={draft}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          settingsReturnRef.current?.focus();
+        }}
         onDraftChange={commitDraft}
         onOpenChange={(open) => {
           setSettingsOpen(open);
@@ -519,6 +528,7 @@ export const FolderWatchDetailPage = ({
         onStopRequest={() => {
           // The stop confirmation replaces the drawer rather than stacking on it.
           setSettingsOpen(false);
+          setSaveError('');
           clearSettingsRequest();
           requestStop();
         }}

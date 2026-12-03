@@ -1,7 +1,7 @@
 ---
 title: "Journey 3: Daily Work UI (Sources, Folders, Account)"
 description: "Bring the Sources and Folders daily-work screens to the approved nine-board design, adding the missing additive backend support the design needs."
-status: in-progress
+status: completed
 priority: P1
 effort: "44-70h"
 branch: main
@@ -9,10 +9,12 @@ tags: [frontend, backend, api, feature]
 blockedBy: []
 blocks: []
 created: 2026-10-11
-updated: 2026-10-11
+updated: 2026-12-03
 ---
 
 # Journey 3: Daily Work UI
+
+> Completed 2026-12-03 through the [Journey 3 close-out plan](../261203-2111-journey-3-close-out/plan.md), which carries the pixel parity results, the owner-approved differences, and the two boards added later (3.8 Folder settings, 3.9 Sources syncing). The status text below is the record as it stood on 2026-10-11.
 
 ## Outcome
 

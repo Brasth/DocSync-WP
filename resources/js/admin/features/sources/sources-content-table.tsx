@@ -292,7 +292,7 @@ export const SourcesPhoneList = ({ rows, sourceById, context }: Omit<TableProps,
           <span className="dsd-phone-row__main">
             <strong className="dsd-phone-row__title">{postLabel(source.postTitle, source.postId)}</strong>
             <span className="dsd-meta">{phoneMeta(source, context)}</span>
-            {status === 'Syncing' ? (
+            {status === 'Syncing' && !isQueuedSource(source) ? (
               /* translators: %d: sync progress percentage. */
               <span aria-label={sprintf(__('Progress %d%%', TEXT_DOMAIN), progress)} className="dsd-progress"><span style={{ width: `${progress}%` }} /></span>
             ) : null}
