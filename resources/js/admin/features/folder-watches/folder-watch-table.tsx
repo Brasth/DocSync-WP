@@ -23,6 +23,7 @@ export type FolderWatchTableHandlers = {
 const metaLine = (watch: FolderWatchRecord, currentUserId: number): string => {
   return [
     watch.ownerUserId !== currentUserId && watch.ownerDisplayName ? watch.ownerDisplayName : '',
+    (watch.parentPath ?? []).map((parent) => parent.name).join(' / '),
     watch.includeSubfolders ? __('includes subfolders', TEXT_DOMAIN) : ''
   ].filter(Boolean).join(' · ');
 };

@@ -113,9 +113,10 @@ final class FolderWatchInventoryService {
 			return $listing;
 		}
 
-		$documents = $this->buildDocuments( $watch, $listing['documents'], $user_id );
-		$folders   = $this->buildFolders( $watch, (array) ( $listing['folders'] ?? array() ), $documents );
-		$parent    = $query['parent'];
+		$excluded_folders = FolderWatchFolderExclusions::folderSet( $watch, (array) ( $listing['folders'] ?? array() ) );
+		$documents        = $this->buildDocuments( $watch, $listing['documents'], $user_id, $excluded_folders );
+		$folders          = $this->buildFolders( $watch, (array) ( $listing['folders'] ?? array() ), $documents, $excluded_folders );
+		$parent           = $query['parent'];
 
 		if ( '' !== $parent && ! isset( $folders['byId'][ $parent ] ) ) {
 			return new WP_Error(
@@ -177,12 +178,17 @@ final class FolderWatchInventoryService {
 	/**
 	 * Per-Doc rows with status, reason code, and the linked post the viewer may see.
 	 *
-	 * @param array<string,mixed>            $watch     Watch record.
-	 * @param array<int,array<string,mixed>> $documents Inventory Docs.
-	 * @param int                            $user_id   Viewer.
+	 * `excludedByFolder` marks a Doc that is Excluded because a folder above it
+	 * is; it is included again by including that folder, not the Doc. `hasPost`
+	 * says a WordPress post exists even when the viewer may not open it.
+	 *
+	 * @param array<string,mixed>            $watch            Watch record.
+	 * @param array<int,array<string,mixed>> $documents        Inventory Docs.
+	 * @param int                            $user_id          Viewer.
+	 * @param array<string,bool>             $excluded_folders Excluded folder IDs, descendants included.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function buildDocuments( array $watch, array $documents, int $user_id ): array {
+	private function buildDocuments( array $watch, array $documents, int $user_id, array $excluded_folders = array() ): array {
 		$file_ids = array();
 
 		foreach ( $documents as $document ) {
@@ -211,23 +217,33 @@ final class FolderWatchInventoryService {
 
 			$file_id = (string) $document['fileId'];
 			$post_id = $linked[ $file_id ] ?? 0;
-			$row     = array(
-				'fileId'       => $file_id,
-				'folderId'     => (string) ( $document['parentFolderId'] ?? $watch['folderId'] ?? '' ),
-				'folderPath'   => (string) ( $document['folderPath'] ?? '' ),
-				'name'         => (string) ( $document['name'] ?? '' ),
-				'modifiedTime' => (string) ( $document['modifiedTime'] ?? '' ),
-				'webViewLink'  => (string) ( $document['webViewLink'] ?? '' ),
-				'selectable'   => false !== ( $document['selectable'] ?? true ),
-				'status'       => SourceDisplayStatus::LINKED,
-				'reasonCode'   => null,
-				'postId'       => null,
-				'postTitle'    => null,
-				'postStatus'   => null,
-				'postLink'     => null,
-				'editUrl'      => null,
-				'lastSyncedAt' => null,
-				'member'       => false,
+			$folder  = (string) ( $document['parentFolderId'] ?? $watch['folderId'] ?? '' );
+			$by_tree = isset( $excluded_folders[ $folder ] );
+
+			if ( $by_tree ) {
+				$excluded[ $file_id ] = true;
+			}
+
+			$row = array(
+				'fileId'           => $file_id,
+				'folderId'         => $folder,
+				'folderPath'       => (string) ( $document['folderPath'] ?? '' ),
+				'name'             => (string) ( $document['name'] ?? '' ),
+				'modifiedTime'     => (string) ( $document['modifiedTime'] ?? '' ),
+				'webViewLink'      => (string) ( $document['webViewLink'] ?? '' ),
+				// A Doc excluded through its folder is not acted on one by one.
+				'selectable'       => false !== ( $document['selectable'] ?? true ) && ! $by_tree,
+				'status'           => SourceDisplayStatus::LINKED,
+				'reasonCode'       => null,
+				'postId'           => null,
+				'postTitle'        => null,
+				'postStatus'       => null,
+				'postLink'         => null,
+				'editUrl'          => null,
+				'lastSyncedAt'     => null,
+				'member'           => false,
+				'hasPost'          => $post_id > 0,
+				'excludedByFolder' => $by_tree,
 			);
 
 			$state = $this->documentState( $watch, $row, $post_id, $excluded, $pending, $failed, $user_id );
@@ -373,12 +389,17 @@ final class FolderWatchInventoryService {
 	/**
 	 * Folder nodes with direct and subtree counts of loaded Docs.
 	 *
-	 * @param array<string,mixed>            $watch     Watch record.
-	 * @param array<int,mixed>               $nodes     Walked folder nodes.
-	 * @param array<int,array<string,mixed>> $documents Doc rows.
+	 * `postCount` counts subtree Docs that have a WordPress post. `modifiedTime`
+	 * is Drive's time for a child folder and null for the watched folder, which
+	 * the walk does not fetch. `excluded` covers the folder and its descendants.
+	 *
+	 * @param array<string,mixed>            $watch            Watch record.
+	 * @param array<int,mixed>               $nodes            Walked folder nodes.
+	 * @param array<int,array<string,mixed>> $documents        Doc rows.
+	 * @param array<string,bool>             $excluded_folders Excluded folder IDs, descendants included.
 	 * @return array{nodes:array<int,array<string,mixed>>,byId:array<string,int>}
 	 */
-	private function buildFolders( array $watch, array $nodes, array $documents ): array {
+	private function buildFolders( array $watch, array $nodes, array $documents, array $excluded_folders = array() ): array {
 		$folders = array();
 		$by_id   = array();
 
@@ -402,6 +423,9 @@ final class FolderWatchInventoryService {
 				'documentCount'      => 0,
 				'totalDocumentCount' => 0,
 				'syncedCount'        => 0,
+				'postCount'          => 0,
+				'modifiedTime'       => '' === (string) ( $node['modifiedTime'] ?? '' ) ? null : (string) $node['modifiedTime'],
+				'excluded'           => isset( $excluded_folders[ $id ] ),
 			);
 		}
 
@@ -419,6 +443,10 @@ final class FolderWatchInventoryService {
 
 				if ( SourceDisplayStatus::SYNCED === $document['status'] ) {
 					++$folders[ $index ]['syncedCount'];
+				}
+
+				if ( ! empty( $document['hasPost'] ) ) {
+					++$folders[ $index ]['postCount'];
 				}
 
 				$folder_id = (string) ( $folders[ $index ]['parentId'] ?? '' );

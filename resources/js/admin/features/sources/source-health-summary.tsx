@@ -87,15 +87,28 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', nextRunAt = '', p
   );
 };
 
-/** Disconnected board: the same counts, muted, with Paused in place of Synced. */
+/**
+ * Disconnected board: the same counts, muted, with Paused in place of Synced, and the
+ * viewer's newest successful sync when one is recorded.
+ */
 export const SourcePausedSummary = ({ summary }: { summary: WorkspaceSourceSummary }): JSX.Element => {
   const capped = summary.capped || summary.truncated;
+  const lastSynced = parseTimestamp(summary.mineLastSyncedAt);
 
   return (
     <section aria-label={__('Source health', TEXT_DOMAIN)} className="dsd-card dsd-health dsd-health--paused">
       <div><div className="dsd-num dsd-stat__value">{formatCount(summary.total, capped)}</div><div className="dsd-stat__label">{__('Linked Docs', TEXT_DOMAIN)}</div></div>
       <div><div className="dsd-num dsd-stat__value dsd-tone-muted">{formatCount(summary.byStatus.Paused, capped)}</div><div className="dsd-stat__label">{__('Paused', TEXT_DOMAIN)}</div></div>
       <div><div className="dsd-num dsd-stat__value dsd-tone-muted">{formatCount(summary.syncing, capped)}</div><div className="dsd-stat__label">{__('Syncing', TEXT_DOMAIN)}</div></div>
+      {lastSynced ? (
+        <div className="dsd-num dsd-health__aside">
+          {sprintf(
+            /* translators: %s: time of the viewer's most recent successful sync. */
+            __('Last successful sync %s', TEXT_DOMAIN),
+            formatDayTime(lastSynced)
+          )}
+        </div>
+      ) : null}
     </section>
   );
 };

@@ -135,7 +135,7 @@ final class FolderWatchRunner {
 			return $watch;
 		}
 
-		$excluded = array_values( (array) ( $watch['excludedFileIds'] ?? array() ) );
+		$excluded = FolderWatchFolderExclusions::effectiveFileIds( $watch, $listing );
 		$pending  = array_values( (array) ( $watch['pendingFileIds'] ?? array() ) );
 		$added    = 0;
 		$linked   = $this->recordLinkedModifiedTimes( $listing['documents'] );

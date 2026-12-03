@@ -235,14 +235,27 @@ describe('SourcesContentTable', () => {
 });
 
 describe('SourcesReconnectBanner', () => {
-  it('unknown email fallback, capped count, no timestamp or catch-up promise', () => {
+  it('unknown email fallback, capped count, no sign-out time when none is recorded', () => {
     const renderer = mount(createElement(SourcesReconnectBanner, {
       email: '', pausedCount: 12, capped: true, busy: false, onReconnect() {}
     }));
     const body = JSON.stringify(renderer.toJSON());
     assert.match(body, /your Google account/);
     assert.match(body, /12\+/);
-    assert.equal(/catch[- ]?up|automatically sync|signed out at|timestamp/i.test(body), false);
+    assert.match(body, /they'll catch up automatically/);
+    assert.equal(/ on |\d:\d\d/.test(body), false);
+    act(() => renderer.unmount());
+  });
+
+  it('shows the recorded sign-out time and the singular catch-up sentence', () => {
+    const renderer = mount(createElement(SourcesReconnectBanner, {
+      email: 'me@example.com', signedOutAt: '2020-10-10 03:12:00', pausedCount: 1, capped: false, busy: false, onReconnect() {}
+    }));
+    const body = JSON.stringify(renderer.toJSON());
+    assert.match(body, /me@example\.com/);
+    assert.match(body, / on /);
+    assert.match(body, /Oct \d+, \d+:12/);
+    assert.match(body, /it'll catch up automatically/);
     act(() => renderer.unmount());
   });
 });

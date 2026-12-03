@@ -374,6 +374,11 @@
   color: #0c5a51;
 }
 
+.docsync-wp-daily .dsd-tr.is-excluded,
+.docsync-wp-daily .dsd-tr.is-excluded:hover {
+  color: #8c8f94;
+}
+
 .docsync-wp-daily .dsd-tr--attention,
 .docsync-wp-daily .dsd-tr--attention .dsd-cnt {
   color: #b42318;

@@ -48,7 +48,8 @@ final class DriveFolderInventory {
 	 * @param bool   $include_subfolders  Whether to walk child folders.
 	 * Each document also carries `parentFolderId`; `folders` lists the walked
 	 * folder nodes (`id`, `parentId`, `name`, `depth`), root first. The root name
-	 * is not known here and stays empty.
+	 * is not known here and stays empty. Child folders also carry Drive's
+	 * `modifiedTime`.
 	 *
 	 * @return array{documents:array<int,array<string,mixed>>,folderId:string,driveId:string,overflow:bool,includeSubfolders:bool,scannedFolderCount:int,folders:array<int,array{id:string,parentId:?string,name:string,depth:int}>}|WP_Error
 	 */
@@ -119,6 +120,17 @@ final class DriveFolderInventory {
 			'scannedFolderCount' => $scanned,
 			'folders'            => $folders,
 		);
+	}
+
+	/**
+	 * Folders above a folder, outermost first, without the Drive root.
+	 *
+	 * @param int    $user_id   User ID.
+	 * @param string $folder_id Folder ID or `root`.
+	 * @return array<int,array{id:string,name:string}>|WP_Error
+	 */
+	public function folderAncestors( int $user_id, string $folder_id ): array|WP_Error {
+		return $this->drive_client->getFolderAncestors( $user_id, $folder_id );
 	}
 
 	/**
@@ -222,10 +234,11 @@ final class DriveFolderInventory {
 			if ( 'folder' === $item_type ) {
 				if ( $this->enqueueChildFolder( $include_subfolders, $depth, $file_id, $name, $path, $queue, $seen ) ) {
 					$folders[] = array(
-						'id'       => $file_id,
-						'parentId' => (string) $current['folderId'],
-						'name'     => $name,
-						'depth'    => $depth + 1,
+						'id'           => $file_id,
+						'parentId'     => (string) $current['folderId'],
+						'name'         => $name,
+						'depth'        => $depth + 1,
+						'modifiedTime' => isset( $item['modifiedTime'] ) ? (string) $item['modifiedTime'] : '',
 					);
 				}
 

@@ -1,13 +1,16 @@
-import { createElement } from '@wordpress/element';
+import { createElement, Fragment } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { dailyTabUrls } from '../../shared/ui/admin-shell';
+import { formatDayTime, parseTimestamp } from './source-status';
 
 const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
 
 type Props = {
   /** Unknown when Google no longer returns the account; never invented. */
   email: string;
+  /** When Google rejected the refresh token; the time is left out when it was not recorded. */
+  signedOutAt?: string;
   /** Docs whose Google sync owner is the viewer. */
   pausedCount: number;
   capped: boolean;
@@ -17,11 +20,17 @@ type Props = {
 
 /**
  * Disconnected board for the viewer's own connection only. Other owners' sources keep
- * their state. There is no recorded sign-out time, so none is shown, and the copy does
- * not promise an automatic catch-up.
+ * their state. The sign-out time is shown only when it was recorded. Scheduled sync
+ * picks the paused Docs up again after a reconnect, which is the catch-up the copy names.
  */
-export const SourcesReconnectBanner = ({ email, pausedCount, capped, busy, onReconnect }: Props): JSX.Element => {
+export const SourcesReconnectBanner = ({ email, signedOutAt = '', pausedCount, capped, busy, onReconnect }: Props): JSX.Element => {
   const count = `${pausedCount.toLocaleString()}${capped ? '+' : ''}`;
+  const signedOut = parseTimestamp(signedOutAt);
+  const paused = sprintf(
+    /* translators: %s: number of the viewer's paused Docs. */
+    _n('Your %s Doc is paused; nothing in WordPress has changed. Reconnect and it\'ll catch up automatically.', 'Your %s Docs are paused; nothing in WordPress has changed. Reconnect and they\'ll catch up automatically.', pausedCount, TEXT_DOMAIN),
+    count
+  );
 
   return (
     <section className="dsd-reconnect" role="alert">
@@ -31,14 +40,16 @@ export const SourcesReconnectBanner = ({ email, pausedCount, capped, busy, onRec
       <div className="dsd-reconnect__copy">
         <strong className="dsd-reconnect__title">{__('Your Google connection expired', TEXT_DOMAIN)}</strong>
         <div className="dsd-reconnect__body">
-          {__('Google signed out', TEXT_DOMAIN)}{' '}
+          {`${__('Google signed out', TEXT_DOMAIN)} `}
           <strong>{email || __('your Google account', TEXT_DOMAIN)}</strong>
-          {'. '}
-          {sprintf(
-            /* translators: %s: number of the viewer's paused Docs. */
-            _n('Your %s Doc is paused; nothing in WordPress has changed. Reconnect to sync it again.', 'Your %s Docs are paused; nothing in WordPress has changed. Reconnect to sync them again.', pausedCount, TEXT_DOMAIN),
-            count
-          )}
+          {signedOut ? (
+            <Fragment>
+              {/* translators: joins the account and the sign-out time: "signed out name@example.com on Oct 10, 3:12 AM". */}
+              {` ${__('on', TEXT_DOMAIN)} `}
+              <span className="dsd-num">{formatDayTime(signedOut)}</span>
+            </Fragment>
+          ) : null}
+          {`. ${paused}`}
         </div>
       </div>
       <div className="dsd-reconnect__actions">

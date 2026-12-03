@@ -1315,19 +1315,20 @@ final class SourceRepository {
 	 *
 	 * @param int           $user_id  User ID.
 	 * @param callable|null $classify Optional fn( int $post_id ): ?string display status.
-	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,mine:int,others:int,byStatus:array<string,int>}
+	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,mine:int,others:int,byStatus:array<string,int>,mineLastSyncedAt:string}
 	 */
 	public function getAccessibleSourceSummary( int $user_id, ?callable $classify = null ): array {
 		$summary = array(
-			'total'     => 0,
-			'attention' => 0,
-			'syncing'   => 0,
-			'healthy'   => 0,
-			'activated' => false,
-			'truncated' => false,
-			'mine'      => 0,
-			'others'    => 0,
-			'byStatus'  => array(),
+			'total'            => 0,
+			'attention'        => 0,
+			'syncing'          => 0,
+			'healthy'          => 0,
+			'activated'        => false,
+			'truncated'        => false,
+			'mine'             => 0,
+			'others'           => 0,
+			'byStatus'         => array(),
+			'mineLastSyncedAt' => '',
 		);
 
 		foreach ( $this->getEnabledPostTypes() as $post_type ) {
@@ -1377,6 +1378,11 @@ final class SourceRepository {
 
 					if ( absint( get_post_meta( $post_id, self::META_OWNER_USER_ID, true ) ) === $user_id ) {
 						++$summary['mine'];
+
+						// UTC MySQL datetimes sort as strings.
+						if ( strcmp( $last_synced, $summary['mineLastSyncedAt'] ) > 0 ) {
+							$summary['mineLastSyncedAt'] = $last_synced;
+						}
 					} else {
 						++$summary['others'];
 					}

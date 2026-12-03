@@ -90,15 +90,17 @@ export const FolderWatchHierarchy = ({ folders, counts, loaded, capped, view, on
       {orderedFolders(folders).map((node) => (
         <button
           aria-current={isFolder(node.id) ? 'true' : undefined}
-          className={isFolder(node.id) ? 'dsd-tr is-on' : 'dsd-tr'}
+          className={`dsd-tr${isFolder(node.id) ? ' is-on' : ''}${node.excluded ? ' is-excluded' : ''}`}
           key={node.id}
           onClick={() => onView({ kind: 'folder', folderId: node.id })}
           style={{ paddingLeft: `${10 + node.depth * 18}px` }}
           type="button"
         >
-          <FolderGlyph filled={node.depth === 0} />
+          <FolderGlyph color={node.excluded ? '#8c8f94' : undefined} filled={node.depth === 0} />
           <span className="dsd-tr__name">{node.name}</span>
-          <span className="dsd-num dsd-cnt">{node.totalDocumentCount}</span>
+          {node.excluded
+            ? <span className="dsd-cnt">{__('excluded', TEXT_DOMAIN)}</span>
+            : <span className="dsd-num dsd-cnt">{node.totalDocumentCount}</span>}
         </button>
       ))}
       <div className="dsd-sh dsd-sh--views">{__('Views', TEXT_DOMAIN)}</div>

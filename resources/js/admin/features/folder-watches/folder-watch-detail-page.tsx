@@ -52,6 +52,7 @@ export type FolderWatchDetailViewProps = {
   onBack: () => void;
   onDraftChange: (draft: FolderWatchEditDraft) => void;
   onInclude: (fileId: string) => void;
+  onFolderExcluded: (folderId: string, excluded: boolean) => void;
   onPause: () => void;
   onResume: () => void;
   onScan: () => void;
@@ -162,6 +163,7 @@ export const FolderWatchDetailView = ({
   onBack,
   onDraftChange,
   onInclude,
+  onFolderExcluded,
   onPause,
   onResume,
   onScan,
@@ -184,7 +186,9 @@ export const FolderWatchDetailView = ({
     <FolderWatchInventoryPanel
       busy={busy}
       inventory={inventory}
+      onFolderExcluded={onFolderExcluded}
       onInclude={onInclude}
+      parentPath={watch.parentPath}
       phone={phone}
       readOnly={readOnly}
       showSelectionBar={!phone}
@@ -371,6 +375,19 @@ export const FolderWatchDetailPage = ({
       .catch(() => undefined);
   };
 
+  const setFolderExcluded = (folderId: string, excluded: boolean) => {
+    if (readOnly || busy) {
+      return;
+    }
+
+    const current = watch.excludedFolderIds ?? [];
+    const next = excluded ? [...current.filter((id) => id !== folderId), folderId] : current.filter((id) => id !== folderId);
+
+    void onSave(watch.id, { excludedFolderIds: next })
+      .then(() => inventory.reload())
+      .catch(() => undefined);
+  };
+
   const pause = () => {
     if (readOnly || busy || watch.status === 'paused') {
       return;
@@ -442,6 +459,7 @@ export const FolderWatchDetailPage = ({
         menuItems={menuItems}
         onBack={onBack}
         onDraftChange={commitDraft}
+        onFolderExcluded={setFolderExcluded}
         onInclude={includeDocument}
         onPause={pause}
         onResume={resume}

@@ -288,6 +288,7 @@ Menu visibility is only discoverability. Setup remains administrator-only; Sourc
 
 - `_docsync_wp_google_token`
 - stores encrypted access token, refresh token, expiry, scope, Google account email, and connection time
+- `_docsync_wp_google_signed_out_at` (UTC time Google first refused the stored sign-in; cleared on reconnect or disconnect)
 
 ### Post Meta
 

@@ -887,9 +887,9 @@ try {
 	j3_ok( 200 === $legacy_del->get_status() && array( 'deleted' => true ) === $legacy_del->get_data(), 'legacy DELETE response unchanged' );
 	j3_ok( $legacy_watch === $sources->getSource( $legacy_post )['folder_watch_id'] && 'j3Leg0001xx' === $sources->getSource( $legacy_post )['google_file_id'], 'legacy DELETE leaves member posts as before' );
 
-	// Legacy folder record keys unchanged.
+	// Folder record keys: the earlier ones in order, plus the two additive ones.
 	$listed = j3_by( j3_rest( 'GET', '/folders' )->get_data()['folders'], 'id' );
-	j3_ok( array( 'id', 'ownerUserId', 'folderId', 'driveId', 'folderName', 'webViewLink', 'includeSubfolders', 'postType', 'postStatus', 'syncInterval', 'effectiveInterval', 'layoutPreset', 'elementorSync', 'elementorPreset', 'status', 'pendingCount', 'importedCount', 'totalCount', 'overflow', 'failed', 'excludedFileIds', 'lastScanAt', 'nextScanAt', 'ownerDisplayName', 'lastError', 'createdAt' ) === array_keys( $listed[ $watch_id ] ), 'GET /folders record keys unchanged' );
+	j3_ok( array( 'id', 'ownerUserId', 'folderId', 'driveId', 'folderName', 'webViewLink', 'includeSubfolders', 'postType', 'postStatus', 'syncInterval', 'effectiveInterval', 'layoutPreset', 'elementorSync', 'elementorPreset', 'status', 'pendingCount', 'importedCount', 'totalCount', 'overflow', 'failed', 'excludedFileIds', 'excludedFolderIds', 'parentPath', 'lastScanAt', 'nextScanAt', 'ownerDisplayName', 'lastError', 'createdAt' ) === array_keys( $listed[ $watch_id ] ), 'GET /folders record keeps its keys and adds folder exclusions and the parent path' );
 
 	// Pure reconciler math used by the selected actions.
 	$reconciler = new FolderWatchReconciler();
@@ -903,6 +903,51 @@ try {
 	$rows = j3_by( j3_rest( 'GET', '/sources', null, array( 'per_page' => 100, 'search' => 'j3' ) )->get_data()['sources'], 'postId' );
 	j3_ok( 'Changed' === $rows[ $post_a1 ]['displayStatus'], 'source edited in Drive after the last sync shows Changed' );
 	j3_ok( SourceDisplayStatus::isNewerModifiedTime( '2026-10-02T00:00:00Z', '2026-10-01T00:00:00Z' ) && ! SourceDisplayStatus::isNewerModifiedTime( '', '2026-10-01T00:00:00Z' ), 'modified-time comparison' );
+
+	// Folder rows: post counts, modified dates, and whole-subfolder exclusion.
+	echo "== folder rows and subfolder exclusion ==\n";
+	wp_set_current_user( $user_a );
+	$connect( $user_a, 'j3-access-a' );
+	$nodes = j3_by( j3_rest( 'GET', '/folders/' . $watch_id . '/inventory' )->get_data()['folders'], 'id' );
+	j3_ok( null === $nodes['j3Root0001x']['modifiedTime'] && '2026-10-01T00:00:00.000Z' === $nodes['j3Sub0001xx']['modifiedTime'], 'subfolder carries its Drive modified time; the watched folder has none' );
+	j3_ok( is_int( $nodes['j3Sub0001xx']['postCount'] ) && $nodes['j3Root0001x']['postCount'] >= $nodes['j3Sub0001xx']['postCount'] && false === $nodes['j3Sub0001xx']['excluded'], 'folder nodes carry a post count and are included by default' );
+
+	$patched = j3_rest( 'PATCH', '/folders/' . $watch_id, array( 'excludedFolderIds' => array( 'j3Sub0001xx', 'j3Root0001x' ) ) );
+	j3_ok( 200 === $patched->get_status() && in_array( 'j3Sub0001xx', $patched->get_data()['excludedFolderIds'], true ), 'PATCH stores excluded folder ids' );
+	$excluded_view = j3_rest( 'GET', '/folders/' . $watch_id . '/inventory' )->get_data();
+	$nodes         = j3_by( $excluded_view['folders'], 'id' );
+	$docs          = j3_by( $excluded_view['documents'], 'fileId' );
+	j3_ok( true === $nodes['j3Sub0001xx']['excluded'] && false === $nodes['j3Root0001x']['excluded'], 'subfolder is excluded; the watched folder itself never is' );
+	j3_ok( 'Excluded' === $docs['j3SubDoc1xx']['status'] && true === $docs['j3SubDoc1xx']['excludedByFolder'] && false === $docs['j3SubDoc1xx']['selectable'], 'Docs in an excluded folder are Excluded and cannot be selected' );
+	j3_ok( false === $docs['j3New0001xx']['excludedByFolder'] && false === $docs['j3Mem0001xx']['excludedByFolder'], 'Docs outside the excluded folder are not folder-excluded' );
+	$stored = $watches->get( $watch_id );
+	j3_ok( ! in_array( 'j3SubDoc1xx', (array) ( $stored['excludedFileIds'] ?? array() ), true ) && ! in_array( 'j3SubDoc1xx', (array) ( $stored['pendingFileIds'] ?? array() ), true ), 'folder exclusion leaves the per-Doc list alone and queues nothing from the folder' );
+
+	$included = j3_rest( 'PATCH', '/folders/' . $watch_id, array( 'excludedFolderIds' => array() ) );
+	$docs     = j3_by( j3_rest( 'GET', '/folders/' . $watch_id . '/inventory' )->get_data()['documents'], 'fileId' );
+	j3_ok( array() === $included->get_data()['excludedFolderIds'] && 'Excluded' !== $docs['j3SubDoc1xx']['status'] && false === $docs['j3SubDoc1xx']['excludedByFolder'], 'including the folder again restores its Docs' );
+
+	// Drive parent path: outermost first, without the Drive root or the folder itself.
+	$GLOBALS['j3_meta']['j3Root0001x'] = array( 'id' => 'j3Root0001x', 'name' => 'Contoso', 'parents' => array( 'j3Par0001xx' ) );
+	$GLOBALS['j3_meta']['j3Par0001xx'] = array( 'id' => 'j3Par0001xx', 'name' => 'Acme', 'parents' => array( 'j3Par0002xx' ) );
+	$GLOBALS['j3_meta']['j3Par0002xx'] = array( 'id' => 'j3Par0002xx', 'name' => 'Clients', 'parents' => array( 'j3DriveRoot' ) );
+	$GLOBALS['j3_meta']['j3DriveRoot'] = array( 'id' => 'j3DriveRoot', 'name' => 'My Drive' );
+	$with_path                         = $folder_service->withParentPath( (array) $watches->get( $watch_id ) );
+	j3_ok( array( array( 'id' => 'j3Par0002xx', 'name' => 'Clients' ), array( 'id' => 'j3Par0001xx', 'name' => 'Acme' ) ) === FolderWatchService::parentPathOf( $with_path ) && ! FolderWatchService::parentPathIsStale( $with_path ), 'parent path lists Drive folders above the watch, outermost first' );
+	unset( $GLOBALS['j3_meta']['j3Par0002xx'] );
+	j3_ok( array( array( 'id' => 'j3Par0001xx', 'name' => 'Acme' ) ) === FolderWatchService::parentPathOf( $folder_service->withParentPath( $with_path ) ), 'parent path stops quietly at a folder the owner cannot read' );
+	unset( $GLOBALS['j3_meta']['j3Root0001x'] );
+	j3_ok( FolderWatchService::parentPathOf( $with_path ) === FolderWatchService::parentPathOf( $folder_service->withParentPath( $with_path ) ), 'a failed lookup keeps the stored parent path' );
+
+	// Google sign-out time: recorded once, reported on the account, cleared by reconnecting.
+	$tokens->markSignedOut( $user_a );
+	$first_mark = $tokens->signedOutAt( $user_a );
+	$account    = j3_rest( 'GET', '/oauth/google/account' )->get_data();
+	j3_ok( '' !== $first_mark && $first_mark === $account['signedOutAt'] && 'reconnect_required' === $account['connectionState'], 'signed-out account reports the time and needs reconnecting' );
+	$connect( $user_a, 'j3-access-a' );
+	$account = j3_rest( 'GET', '/oauth/google/account' )->get_data();
+	j3_ok( '' === $tokens->signedOutAt( $user_a ) && '' === $account['signedOutAt'] && 'connected' === $account['connectionState'], 'reconnecting clears the sign-out time' );
+	j3_ok( array_key_exists( 'mineLastSyncedAt', j3_rest( 'GET', '/workspace' )->get_data()['sourceSummary'] ), 'workspace summary carries the viewer\'s last successful sync' );
 } catch ( Throwable $error ) {
 	j3_ok( false, 'suite crashed: ' . get_class( $error ) . ' ' . $error->getMessage() . ' @' . basename( $error->getFile() ) . ':' . $error->getLine() );
 } finally {

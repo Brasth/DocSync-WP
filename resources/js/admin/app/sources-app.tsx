@@ -324,6 +324,7 @@ export const SourcesApp = (): JSX.Element => {
             email={app.account.googleAccountEmail || ''}
             onReconnect={() => void app.connectGoogle()}
             pausedCount={workspace.sourceSummary.mine}
+            signedOutAt={app.account.signedOutAt}
           />
           <SourcePausedSummary summary={workspace.sourceSummary} />
           {notices}

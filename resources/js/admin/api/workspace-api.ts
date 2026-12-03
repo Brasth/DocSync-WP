@@ -17,7 +17,8 @@ const normalizeSourceSummary = (summary: WorkspaceSourceSummary | undefined): Wo
   byStatus: normalizeDisplayStatusCounts(summary?.byStatus),
   mine: normalizeCount(summary?.mine),
   others: normalizeCount(summary?.others),
-  capped: summary?.capped === true
+  capped: summary?.capped === true,
+  mineLastSyncedAt: typeof summary?.mineLastSyncedAt === 'string' ? summary.mineLastSyncedAt : ''
 });
 
 const normalizeFolderWatchSummary = (

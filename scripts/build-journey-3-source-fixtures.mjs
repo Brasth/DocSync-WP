@@ -512,7 +512,7 @@ const summaryFor = (kind, sources) => {
     const paused = { ...emptyCounts(), Paused: mine, Syncing: 0 };
     return {
       total, attention: 0, syncing: 0, healthy: 0, activated: true, truncated: false,
-      synced: 0, byStatus: paused, mine, others, capped: false
+      synced: 0, byStatus: paused, mine, others, capped: false, mineLastSyncedAt: '2026-10-10 02:00:00'
     };
   }
 
@@ -594,6 +594,7 @@ const accountFor = (board) => {
       googleAccountEmail: 'shawn@brasth.com',
       hasRequiredScope: true,
       connectionState: 'reconnect_required',
+      signedOutAt: '2026-10-10 03:12:00',
       connectedAt: '2026-09-01T12:00:00.000Z',
       expiresAt: Math.floor(NOW_MS / 1000) - 3600
     };
