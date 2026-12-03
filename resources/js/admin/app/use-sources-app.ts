@@ -3,15 +3,19 @@ import { useMemo, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
+  detachSource,
   getGoogleAccount,
   getGoogleAuthUrl,
   getWorkspace,
+  listContentInScope,
   listFolderWatches,
   listSources,
   syncAllSources,
   syncSource,
   type FolderWatchRecord,
   type GoogleAccount,
+  type OwnershipScope,
+  type SourceDisplayStatus,
   type SourceRecord,
   type SyncResult,
   type WorkspaceResponse
@@ -22,14 +26,33 @@ import type { ContentItem, ContentKind, ContentOrderBy, ImportCommitResult } fro
 import { getAdminConfig } from '../config';
 import { readMatchUrlState, writeMatchUrlState } from '../features/add-content/link-existing-posts';
 import { type AddContentView, consumeOAuthReturn } from '../features/add-content/use-add-content';
+import type { DocSourceTarget } from '../features/doc-source-modal/doc-source-modal';
+import { sourceDisplayStatus } from '../features/sources/source-status';
 import type { SourceListFilters } from '../features/sources/sources-table';
 import type { AdminNoticeState } from '../shared/ui/admin-notice';
+import { readViewerRole } from '../shared/ui/admin-shell';
 import { useSourceSyncProgress } from './use-source-sync-progress';
 
 const sourcePageSize = 100;
 const emptyAccount: GoogleAccount = { connected: false, hasRequiredScope: false };
 const CONTENT_KINDS: readonly ContentKind[] = ['all', 'google', 'oneTime'];
 const CONTENT_ORDER_BY: readonly ContentOrderBy[] = ['modified', 'title', 'date'];
+const PREVIEW_SIZE = 3;
+
+/** Health chips over Google sources. "Synced" also lists unchanged (skipped) syncs, as the summary does. */
+export type SourceChip = 'all' | 'attention' | 'syncing' | 'synced';
+
+const CHIP_STATUS: Record<SourceChip, string> = { all: '', attention: 'error', syncing: 'syncing', synced: 'synced' };
+
+const CHIP_DISPLAY: Record<string, SourceDisplayStatus> = { error: 'Error', syncing: 'Syncing', synced: 'Synced' };
+
+export const statusForChip = (chip: SourceChip): string => CHIP_STATUS[chip];
+
+export const chipForStatus = (status: string): SourceChip | null => {
+  const match = (Object.keys(CHIP_STATUS) as SourceChip[]).find((chip) => CHIP_STATUS[chip] === status);
+
+  return match ?? null;
+};
 
 /**
  * Sources lists Google-linked posts and one-time imports in one server-paged listing
@@ -40,6 +63,8 @@ export type SourcesContentFilters = SourceListFilters & {
   kind: ContentKind;
   orderBy: ContentOrderBy;
   order: 'asc' | 'desc';
+  /** Only used for people without Setup access: My Docs or Everyone's (read-only). */
+  scope: OwnershipScope;
 };
 
 export type SourcesContentRow =
@@ -66,7 +91,8 @@ const readSourceFiltersFromUrl = (): SourcesContentFilters => {
     folderWatchId: params.get('folder_watch_id') || '',
     kind: CONTENT_KINDS.find((candidate) => candidate === kind) ?? 'all',
     orderBy: CONTENT_ORDER_BY.find((candidate) => candidate === orderBy) ?? 'modified',
-    order: params.get('order') === 'asc' ? 'asc' : 'desc'
+    order: params.get('order') === 'asc' ? 'asc' : 'desc',
+    scope: params.get('scope') === 'accessible' ? 'accessible' : 'mine'
   };
 };
 
@@ -95,7 +121,8 @@ const writeSourceFiltersToUrl = (filters: SourcesContentFilters) => {
     folder_watch_id: filters.folderWatchId,
     kind: filters.kind === 'all' ? '' : filters.kind,
     orderby: filters.orderBy === 'modified' ? '' : filters.orderBy,
-    order: filters.order === 'desc' ? '' : filters.order
+    order: filters.order === 'desc' ? '' : filters.order,
+    scope: filters.scope === 'accessible' ? 'accessible' : ''
   };
 
   Object.entries(values).forEach(([key, value]) => {
@@ -111,6 +138,7 @@ const writeSourceFiltersToUrl = (filters: SourcesContentFilters) => {
 
 export const useSourcesApp = () => {
   const config = useMemo(() => getAdminConfig(), []);
+  const viewer = useMemo(() => readViewerRole(), []);
   const [workspace, setWorkspace] = useState<WorkspaceResponse | null>(null);
   const [account, setAccount] = useState<GoogleAccount>(emptyAccount);
   const [sources, setSources] = useState<SourceRecord[]>([]);
@@ -129,6 +157,10 @@ export const useSourcesApp = () => {
   const [matchView, setMatchView] = useState<MatchViewState>(readInitialMatchView);
   const contentAvailable = useRef(true);
   const [activationSource, setActivationSource] = useState<SourceRecord | null>(null);
+  const [previewItems, setPreviewItems] = useState<ContentItem[]>([]);
+  const [hasOneTimeContent, setHasOneTimeContent] = useState(false);
+  const [changeTarget, setChangeTarget] = useState<DocSourceTarget | null>(null);
+  const [detachCandidate, setDetachCandidate] = useState<SourceRecord | null>(null);
   const sourceSync = useSourceSyncProgress(setSources, setNotice);
   const sourceModalTrigger = useRef<HTMLElement | null>(null);
   const restoreModalFocus = useRef(true);
@@ -137,14 +169,29 @@ export const useSourcesApp = () => {
 
   type ListingPage = { mode: SourcesListingMode; sources: SourceRecord[]; rows: SourcesContentRow[]; hasMore: boolean; truncated: boolean };
 
+  // Administrators keep the unscoped listing; everyone else lists one ownership scope.
+  const scopeFor = (filters: SourcesContentFilters): OwnershipScope | undefined => viewer.canManageSettings ? undefined : filters.scope;
+
   const legacyListingPage = async (filters: SourcesContentFilters, page: number): Promise<ListingPage> => {
-    const response = await listSources({ ...filters, page, perPage: sourcePageSize });
+    // The stored "skipped" status (unchanged Doc) displays as Synced, so the Synced chip lists both.
+    const statuses = filters.status === 'synced' ? ['synced', 'skipped'] : [filters.status];
+    const responses = await Promise.all(statuses.map((status) => listSources({
+      ...filters,
+      status,
+      scope: scopeFor(filters),
+      page,
+      perPage: sourcePageSize
+    })));
+    const display = CHIP_DISPLAY[filters.status];
+    const listed = responses
+      .flatMap((response) => response.sources)
+      .filter((source) => !display || sourceDisplayStatus(source) === display);
 
     return {
       mode: 'sources',
-      sources: response.sources,
-      rows: response.sources.map((source): SourcesContentRow => ({ kind: 'google', postId: source.postId, importedFrom: null })),
-      hasMore: Boolean(response.has_more ?? response.hasMore),
+      sources: listed,
+      rows: listed.map((source): SourcesContentRow => ({ kind: 'google', postId: source.postId, importedFrom: null })),
+      hasMore: responses.some((response) => Boolean(response.has_more ?? response.hasMore)),
       truncated: false
     };
   };
@@ -156,7 +203,7 @@ export const useSourcesApp = () => {
     }
 
     try {
-      const response = await listContent({
+      const query = {
         page,
         perPage: sourcePageSize,
         kind: filters.kind,
@@ -164,7 +211,9 @@ export const useSourcesApp = () => {
         search: filters.search,
         orderBy: filters.orderBy,
         order: filters.order
-      });
+      };
+      const scope = scopeFor(filters);
+      const response = scope ? await listContentInScope(scope, query) : await listContent(query);
       const listedSources: SourceRecord[] = [];
       const listedRows = response.items.map((item): SourcesContentRow => {
         if (item.provenance.kind === 'google') {
@@ -187,16 +236,36 @@ export const useSourcesApp = () => {
     }
   };
 
+  /* Read-only Everyone's preview under My Docs; a failure only hides the preview. */
+  const previewPage = async (filters: SourcesContentFilters): Promise<ContentItem[]> => {
+    if (viewer.canManageSettings || filters.scope !== 'mine' || !contentAvailable.current) {
+      return [];
+    }
+
+    return listContentInScope('accessible', { perPage: PREVIEW_SIZE }).then((response) => response.items).catch(() => []);
+  };
+
+  /* The content-type filter is painted only when one-time imports exist. */
+  const oneTimeExists = async (): Promise<boolean> => {
+    if (!contentAvailable.current) {
+      return false;
+    }
+
+    return listContent({ kind: 'oneTime', perPage: 1 }).then((response) => response.items.length > 0).catch(() => false);
+  };
+
   const refreshSources = async (filters = sourceFiltersRef.current, page = 1, append = false) => {
     const generation = ++requestGeneration.current;
-    let responses: [WorkspaceResponse, GoogleAccount, ListingPage, Awaited<ReturnType<typeof listFolderWatches>>];
+    let responses: [WorkspaceResponse, GoogleAccount, ListingPage, Awaited<ReturnType<typeof listFolderWatches>>, ContentItem[], boolean];
 
     try {
       responses = await Promise.all([
         getWorkspace(),
         getGoogleAccount(),
         listingPage(filters, page),
-        listFolderWatches()
+        listFolderWatches(),
+        append ? Promise.resolve(previewItems) : previewPage(filters),
+        append ? Promise.resolve(hasOneTimeContent) : oneTimeExists()
       ]);
     } catch (caught) {
       if (generation !== requestGeneration.current) {
@@ -210,11 +279,13 @@ export const useSourcesApp = () => {
       return false;
     }
 
-    const [workspaceResponse, accountResponse, listing, foldersResponse] = responses;
+    const [workspaceResponse, accountResponse, listing, foldersResponse, preview, oneTime] = responses;
 
     setWorkspace(workspaceResponse);
     setAccount(accountResponse);
     setFolderWatches(foldersResponse.folders);
+    setPreviewItems(preview);
+    setHasOneTimeContent(oneTime || filters.kind !== 'all');
     sourceFiltersRef.current = filters;
     setSourceFilters(filters);
     setListingMode(listing.mode);
@@ -296,6 +367,24 @@ export const useSourcesApp = () => {
       if (committed) {
         writeSourceFiltersToUrl(filters);
       }
+    });
+  };
+
+  const detachConfirmed = async () => {
+    const source = detachCandidate;
+
+    if (!source) {
+      return;
+    }
+
+    await runAction(async () => {
+      await detachSource(source.postId);
+      setDetachCandidate(null);
+      const message = __('Google Doc detached. The post and its content stay in WordPress.', 'brasth-document-sync-for-google-docs');
+
+      setNotice({ type: 'success', message });
+      speak(message);
+      await refreshSources(sourceFiltersRef.current, 1);
     });
   };
 
@@ -386,6 +475,7 @@ export const useSourcesApp = () => {
 
   const closeSourceModal = () => {
     setSourceModalOpen(false);
+    setChangeTarget(null);
 
     if (restoreModalFocus.current) {
       window.setTimeout(() => sourceModalTrigger.current?.focus(), 0);
@@ -394,7 +484,28 @@ export const useSourcesApp = () => {
     restoreModalFocus.current = true;
   };
 
-  const openAddContent = (view: AddContentView = 'google') => openSourceModal('document', view);
+  const openAddContent = (view: AddContentView = 'google') => {
+    setChangeTarget(null);
+    openSourceModal('document', view);
+  };
+
+  /* Change Google Doc reuses the existing-post link flow from the post sync box. */
+  const openChangeDoc = (source: SourceRecord) => {
+    setChangeTarget({
+      mode: 'existing',
+      postId: source.postId,
+      postType: source.postType,
+      elementorSync: source.elementorSync ?? null,
+      elementorPreset: source.elementorPreset ?? null,
+      layoutPreset: source.layoutPreset ?? null
+    });
+    openSourceModal('document');
+  };
+
+  const openWatchFolder = () => {
+    setChangeTarget(null);
+    openSourceModal('folder');
+  };
 
   const openMatchView = () => {
     writeMatchUrlState({ open: true, jobId: null });
@@ -425,6 +536,15 @@ export const useSourcesApp = () => {
   return {
     account,
     activationSource,
+    changeTarget,
+    detachCandidate,
+    detachConfirmed,
+    hasOneTimeContent,
+    openChangeDoc,
+    openWatchFolder,
+    previewItems,
+    setDetachCandidate,
+    viewer,
     closeMatchView,
     contentTruncated,
     handleImported,
