@@ -11,6 +11,8 @@ namespace DocSyncWP\Rest;
 
 use DocSyncWP\Google\DriveFolderInventory;
 use DocSyncWP\Sync\Elementor\Preset\ElementorPresetRegistry;
+use DocSyncWP\Sync\FolderWatchInventoryService;
+use DocSyncWP\Sync\FolderWatchSelectedActions;
 use DocSyncWP\Sync\FolderWatchService;
 use DocSyncWP\Sync\Layout\LayoutPresetRegistry;
 use DocSyncWP\Sync\SourceRepository;
@@ -61,6 +63,20 @@ final class FolderWatchController {
 	private ElementorPresetRegistry $elementor_presets;
 
 	/**
+	 * Hierarchical inventory service; `GET /folders/{id}/inventory` returns 503 until injected.
+	 *
+	 * @var FolderWatchInventoryService|null
+	 */
+	private ?FolderWatchInventoryService $inventory_service = null;
+
+	/**
+	 * Selected-ID actions; `POST /folders/{id}/items/{action}` returns 503 until injected.
+	 *
+	 * @var FolderWatchSelectedActions|null
+	 */
+	private ?FolderWatchSelectedActions $selected_actions = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param FolderWatchService      $folder_watches    Folder watch service.
@@ -81,6 +97,37 @@ final class FolderWatchController {
 		$this->sources           = $sources;
 		$this->layout_presets    = $layout_presets;
 		$this->elementor_presets = $elementor_presets;
+	}
+
+	/**
+	 * Services this controller was built with, for additive providers.
+	 *
+	 * @return array{folderWatches:FolderWatchService,folderInventory:DriveFolderInventory,sourceRepository:SourceRepository}
+	 */
+	public function getDependencies(): array {
+		return array(
+			'folderWatches'    => $this->folder_watches,
+			'folderInventory'  => $this->inventory,
+			'sourceRepository' => $this->sources,
+		);
+	}
+
+	/**
+	 * Inject the hierarchical inventory service.
+	 *
+	 * @param FolderWatchInventoryService $inventory_service Inventory service.
+	 */
+	public function setInventoryService( FolderWatchInventoryService $inventory_service ): void {
+		$this->inventory_service = $inventory_service;
+	}
+
+	/**
+	 * Inject the selected-ID action service.
+	 *
+	 * @param FolderWatchSelectedActions $selected_actions Selected actions.
+	 */
+	public function setSelectedActions( FolderWatchSelectedActions $selected_actions ): void {
+		$this->selected_actions = $selected_actions;
 	}
 
 	/**
@@ -177,6 +224,73 @@ final class FolderWatchController {
 				'permission_callback' => array( RestPermissions::class, 'canUseAuthenticatedRest' ),
 			)
 		);
+
+		register_rest_route(
+			$rest_namespace,
+			'/folders/(?P<id>[a-z0-9-]+)/inventory',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'getInventory' ),
+				'permission_callback' => array( RestPermissions::class, 'canUseAuthenticatedRest' ),
+			)
+		);
+
+		register_rest_route(
+			$rest_namespace,
+			'/folders/(?P<id>[a-z0-9-]+)/items/(?P<action>retry|sync|exclude)',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'runSelectedAction' ),
+				'permission_callback' => array( RestPermissions::class, 'canUseAuthenticatedRest' ),
+			)
+		);
+	}
+
+	/**
+	 * Hierarchical, paged inventory with per-Doc state for one watch.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function getInventory( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( null === $this->inventory_service ) {
+			return $this->unavailableError();
+		}
+
+		$inventory = $this->inventory_service->inventoryForUser(
+			sanitize_key( (string) $request->get_param( 'id' ) ),
+			get_current_user_id(),
+			(array) $request->get_query_params()
+		);
+
+		return is_wp_error( $inventory ) ? $inventory : rest_ensure_response( $inventory );
+	}
+
+	/**
+	 * Retry, sync, or exclude explicitly selected Docs; only the watch owner may act.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function runSelectedAction( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( null === $this->selected_actions ) {
+			return $this->unavailableError();
+		}
+
+		$params = $this->getRequestParams( $request, array( 'selectedIds' ) );
+
+		if ( is_wp_error( $params ) ) {
+			return $params;
+		}
+
+		$result = $this->selected_actions->run(
+			sanitize_key( (string) $request->get_param( 'action' ) ),
+			sanitize_key( (string) $request->get_param( 'id' ) ),
+			get_current_user_id(),
+			$params['selectedIds'] ?? null
+		);
+
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 
 	/**
@@ -377,10 +491,25 @@ final class FolderWatchController {
 	/**
 	 * Delete a watch.
 	 *
+	 * Without `members` the watch is removed and posts are kept, as before.
+	 * `members=keep|detach` also handles member posts (see FolderWatchService::stop()).
+	 *
 	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function deleteWatch( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$members = $request->get_param( 'members' );
+
+		if ( null !== $members ) {
+			$stopped = $this->folder_watches->stop(
+				sanitize_key( (string) $request->get_param( 'id' ) ),
+				get_current_user_id(),
+				is_string( $members ) ? $members : ''
+			);
+
+			return is_wp_error( $stopped ) ? $stopped : rest_ensure_response( $stopped );
+		}
+
 		$deleted = $this->folder_watches->delete(
 			sanitize_key( (string) $request->get_param( 'id' ) ),
 			get_current_user_id()
@@ -447,6 +576,17 @@ final class FolderWatchController {
 		);
 
 		return is_wp_error( $watch ) ? $watch : rest_ensure_response( $watch );
+	}
+
+	/**
+	 * Error for a Journey 3 route whose service was not injected.
+	 */
+	private function unavailableError(): WP_Error {
+		return new WP_Error(
+			'docsync_wp_folder_feature_unavailable',
+			__( 'This folder feature is not available on this site right now.', 'brasth-document-sync-for-google-docs' ),
+			array( 'status' => 503 )
+		);
 	}
 
 	/**

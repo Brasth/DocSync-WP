@@ -1,4 +1,5 @@
 import { request } from './client';
+import { normalizeDisplayStatusCounts } from './types';
 import type { WorkspaceCronHealth, WorkspaceFolderWatchSummary, WorkspaceResponse, WorkspaceSourceSummary } from './types';
 
 const normalizeCount = (value: unknown): number => {
@@ -11,7 +12,12 @@ const normalizeSourceSummary = (summary: WorkspaceSourceSummary | undefined): Wo
   syncing: normalizeCount(summary?.syncing),
   healthy: normalizeCount(summary?.healthy),
   activated: summary?.activated === true,
-  truncated: summary?.truncated === true
+  truncated: summary?.truncated === true,
+  synced: normalizeCount(summary?.synced),
+  byStatus: normalizeDisplayStatusCounts(summary?.byStatus),
+  mine: normalizeCount(summary?.mine),
+  others: normalizeCount(summary?.others),
+  capped: summary?.capped === true
 });
 
 const normalizeFolderWatchSummary = (
@@ -21,7 +27,20 @@ const normalizeFolderWatchSummary = (
   watching: normalizeCount(summary?.watching),
   attention: normalizeCount(summary?.attention),
   imported: normalizeCount(summary?.imported),
-  truncated: summary?.truncated === true
+  truncated: summary?.truncated === true,
+  watches: {
+    total: normalizeCount(summary?.watches?.total),
+    importing: normalizeCount(summary?.watches?.importing),
+    watching: normalizeCount(summary?.watches?.watching),
+    paused: normalizeCount(summary?.watches?.paused),
+    error: normalizeCount(summary?.watches?.error)
+  },
+  documents: {
+    imported: normalizeCount(summary?.documents?.imported),
+    pending: normalizeCount(summary?.documents?.pending),
+    failed: normalizeCount(summary?.documents?.failed),
+    excluded: normalizeCount(summary?.documents?.excluded)
+  }
 });
 
 const normalizeCronHealth = (health: WorkspaceCronHealth | undefined): WorkspaceCronHealth => ({

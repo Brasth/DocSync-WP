@@ -9,10 +9,13 @@ declare(strict_types=1);
 
 namespace DocSyncWP\Rest;
 
+use DocSyncWP\Auth\GoogleConnectionDirectory;
 use DocSyncWP\Import\ImportProvenanceRepository;
+use DocSyncWP\Security\EncryptionService;
 use DocSyncWP\Settings\SettingsRepository;
 use DocSyncWP\Sync\Elementor\CompatibilityChecker;
 use DocSyncWP\Sync\FolderWatchService;
+use DocSyncWP\Sync\SourceDisplayStatus;
 use DocSyncWP\Sync\SourceRepository;
 use WP_Post_Type;
 use WP_REST_Response;
@@ -60,6 +63,13 @@ final class WorkspaceController {
 	private ?ImportProvenanceRepository $import_provenance = null;
 
 	/**
+	 * Display-state mapper for the exact per-status counts; built lazily when not injected.
+	 *
+	 * @var SourceDisplayStatus|null
+	 */
+	private ?SourceDisplayStatus $display_status = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SettingsRepository   $settings  Settings repository.
@@ -86,6 +96,15 @@ final class WorkspaceController {
 	 */
 	public function setImportProvenance( ImportProvenanceRepository $provenance ): void {
 		$this->import_provenance = $provenance;
+	}
+
+	/**
+	 * Inject the shared display-state mapper.
+	 *
+	 * @param SourceDisplayStatus $display_status Display-state mapper.
+	 */
+	public function setDisplayStatus( SourceDisplayStatus $display_status ): void {
+		$this->display_status = $display_status;
 	}
 
 	/**
@@ -168,12 +187,31 @@ final class WorkspaceController {
 	/**
 	 * Convert the internal summary to the stable wire vocabulary.
 	 *
+	 * `healthy` keeps its name and meaning. `synced` is the exact count of rows
+	 * whose display state is Synced, and `byStatus` holds every display state
+	 * over the same rows; `capped` marks that all counts stopped at the scan cap.
+	 *
 	 * @param int $user_id User ID.
-	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool}
+	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,synced:int,byStatus:array<string,int>,mine:int,others:int,capped:bool}
 	 */
 	private function formatSourceSummary( int $user_id ): array {
-		$summary = $this->sources->getAccessibleSourceSummary( $user_id );
+		$display = $this->displayStatus();
+		$summary = $this->sources->getAccessibleSourceSummary(
+			$user_id,
+			static function ( int $post_id ) use ( $display, $user_id ): ?string {
+				$state = $display->forPost( $post_id, $user_id );
+
+				return null === $state ? null : $state['displayStatus'];
+			}
+		);
 		$folder  = $this->folder_watches->summarizeForUser( $user_id );
+		$counts  = array_fill_keys( SourceDisplayStatus::STATUSES, 0 );
+
+		foreach ( $summary['byStatus'] as $status => $count ) {
+			if ( isset( $counts[ $status ] ) ) {
+				$counts[ $status ] = absint( $count );
+			}
+		}
 
 		return array(
 			'total'     => $summary['total'],
@@ -183,7 +221,26 @@ final class WorkspaceController {
 			'activated' => $summary['activated'] || $folder['imported'] >= 1
 				|| ( null !== $this->import_provenance && $this->import_provenance->hasAccessibleSuccess( $user_id ) ),
 			'truncated' => $summary['truncated'],
+			'synced'    => $counts[ SourceDisplayStatus::SYNCED ],
+			'byStatus'  => $counts,
+			'mine'      => $summary['mine'],
+			'others'    => $summary['others'],
+			'capped'    => $summary['truncated'],
 		);
+	}
+
+	/**
+	 * Injected display-state mapper or a default reading local connection state.
+	 */
+	private function displayStatus(): SourceDisplayStatus {
+		if ( null === $this->display_status ) {
+			$this->display_status = new SourceDisplayStatus(
+				$this->sources,
+				new GoogleConnectionDirectory( new EncryptionService() )
+			);
+		}
+
+		return $this->display_status;
 	}
 
 	/**

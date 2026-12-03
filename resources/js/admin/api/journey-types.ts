@@ -2,7 +2,7 @@
  * Journey 2 wire types. They mirror plans/20261010-journey-2-add-source/contracts.md
  * sections 3 to 7 exactly; keys are camelCase and timestamps are ISO-8601 UTC strings.
  */
-import type { DriveItemSummary, GoogleAccount, SourceRecord } from './types';
+import type { DriveItemSummary, GoogleAccount, OwnershipScope, SourceRecord } from './types';
 
 /* ------------------------------------------------------------------ */
 /* Import sessions (contracts section 3)                               */
@@ -473,6 +473,8 @@ export type ContentListQuery = {
   orderBy?: ContentOrderBy;
   order?: 'asc' | 'desc';
   postId?: number;
+  /** Omit for the unchanged listing. Kind (content type) filtering still applies. */
+  scope?: OwnershipScope;
 };
 
 export type ContentProvenance =
@@ -501,6 +503,10 @@ export type ContentItem = {
   viewUrl: string | null;
   modifiedAt: string;
   provenance: ContentProvenance;
+  /** Google sync owner, else the importing user, else the post author. */
+  ownerId?: number;
+  /** UI hint: owned by someone else, shown read-only in Everyone's. */
+  readOnly?: boolean;
 };
 
 export type ContentListResponse = {

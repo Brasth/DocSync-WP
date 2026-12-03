@@ -9,8 +9,12 @@ declare(strict_types=1);
 
 namespace DocSyncWP\Rest;
 
+use DocSyncWP\Auth\GoogleConnectionDirectory;
 use DocSyncWP\Import\ImportProvenanceRepository;
+use DocSyncWP\Security\EncryptionService;
+use DocSyncWP\Sync\SourceDisplayStatus;
 use DocSyncWP\Sync\SourceRepository;
+use WP_Post;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -23,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
  * were imported once from an upload. The legacy `/sources` routes are untouched.
  */
 final class ContentController {
-	private const ALLOWED_PARAMS    = array( 'page', 'perPage', 'kind', 'postType', 'search', 'orderBy', 'order', 'postId' );
+	private const ALLOWED_PARAMS    = array( 'page', 'perPage', 'kind', 'postType', 'search', 'orderBy', 'order', 'postId', 'scope' );
 	private const ALLOWED_META_ARGS = array( 'rest_route' );
 	private const KINDS             = array( 'all', 'google', 'oneTime' );
 	private const ORDER_BY          = array( 'modified', 'title', 'date' );
@@ -31,6 +35,8 @@ final class ContentController {
 	private const MAX_PER_PAGE      = 100;
 	private const DEFAULT_PER_PAGE  = 20;
 	private const MAX_SEARCH_LENGTH = 200;
+	private const SCOPES            = array( SourceRepository::SCOPE_MINE, SourceRepository::SCOPE_ACCESSIBLE );
+	private const SCOPE_SCAN_PAGE   = 100;
 
 	/**
 	 * Source repository.
@@ -47,6 +53,13 @@ final class ContentController {
 	private ImportProvenanceRepository $provenance;
 
 	/**
+	 * Display-state mapper, built lazily from the source repository when not injected.
+	 *
+	 * @var SourceDisplayStatus|null
+	 */
+	private ?SourceDisplayStatus $display_status = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SourceRepository           $source_repository Source repository.
@@ -55,6 +68,15 @@ final class ContentController {
 	public function __construct( SourceRepository $source_repository, ImportProvenanceRepository $provenance ) {
 		$this->source_repository = $source_repository;
 		$this->provenance        = $provenance;
+	}
+
+	/**
+	 * Inject the display-state mapper instead of the lazily built default.
+	 *
+	 * @param SourceDisplayStatus $display_status Display-state mapper.
+	 */
+	public function setDisplayStatus( SourceDisplayStatus $display_status ): void {
+		$this->display_status = $display_status;
 	}
 
 	/**
@@ -88,14 +110,16 @@ final class ContentController {
 			return $query;
 		}
 
-		$listing = $this->provenance->listAccessibleContent( $user_id, $query );
+		$listing = isset( $query['scope'] )
+			? $this->listScopedContent( $user_id, $query )
+			: $this->provenance->listAccessibleContent( $user_id, $query );
 		$items   = array();
 
 		foreach ( $listing['postIds'] as $post_id ) {
 			$item = $this->provenance->formatContentItem( absint( $post_id ) );
 
 			if ( null !== $item ) {
-				$items[] = $item;
+				$items[] = $this->decorateItem( $item, $user_id );
 			}
 		}
 
@@ -156,6 +180,16 @@ final class ContentController {
 			'order'    => $order,
 		);
 
+		if ( array_key_exists( 'scope', $params ) ) {
+			$scope = $this->enumParam( $params, 'scope', self::SCOPES, '' );
+
+			if ( null === $scope ) {
+				return $this->invalidQuery();
+			}
+
+			$query['scope'] = $scope;
+		}
+
 		if ( array_key_exists( 'postId', $params ) ) {
 			$post_id = $this->integerParam( $params, 'postId', 0, 1, PHP_INT_MAX );
 
@@ -167,6 +201,142 @@ final class ContentController {
 		}
 
 		return $query;
+	}
+
+	/**
+	 * Page through the unchanged accessible listing and keep one ownership scope.
+	 *
+	 * The base listing applies kind, post type, search, sort, per-post access,
+	 * and its scan cap; this only filters its rows, so `truncated` stays honest.
+	 *
+	 * @param int                 $user_id Caller.
+	 * @param array<string,mixed> $query   Validated query with `scope`.
+	 * @return array{postIds:array<int,int>,page:int,perPage:int,hasMore:bool,truncated:bool}
+	 */
+	private function listScopedContent( int $user_id, array $query ): array {
+		$page     = max( 1, absint( $query['page'] ?? 1 ) );
+		$per_page = max( 1, min( self::MAX_PER_PAGE, absint( $query['perPage'] ?? self::DEFAULT_PER_PAGE ) ) );
+		$scope    = (string) $query['scope'];
+		$result   = array(
+			'postIds'   => array(),
+			'page'      => $page,
+			'perPage'   => $per_page,
+			'hasMore'   => false,
+			'truncated' => false,
+		);
+		$skip     = ( $page - 1 ) * $per_page;
+		$seen     = 0;
+		$base     = $query;
+
+		unset( $base['scope'] );
+		$base['perPage'] = self::SCOPE_SCAN_PAGE;
+
+		for ( $base_page = 1; ; ++$base_page ) {
+			$base['page'] = $base_page;
+			$listing      = $this->provenance->listAccessibleContent( $user_id, $base );
+
+			foreach ( $listing['postIds'] as $post_id ) {
+				$post_id = absint( $post_id );
+
+				if ( ! $this->matchesScope( $post_id, $user_id, $scope ) ) {
+					continue;
+				}
+
+				++$seen;
+
+				if ( $seen <= $skip ) {
+					continue;
+				}
+
+				if ( count( $result['postIds'] ) >= $per_page ) {
+					$result['hasMore'] = true;
+
+					return $result;
+				}
+
+				$result['postIds'][] = $post_id;
+			}
+
+			if ( $listing['truncated'] ) {
+				$result['truncated'] = true;
+
+				return $result;
+			}
+
+			if ( ! $listing['hasMore'] || isset( $base['postId'] ) ) {
+				return $result;
+			}
+		}
+	}
+
+	/**
+	 * Whether a listed post belongs to the caller's ownership scope.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param int    $user_id Caller.
+	 * @param string $scope   `mine` or `accessible`.
+	 */
+	private function matchesScope( int $post_id, int $user_id, string $scope ): bool {
+		$owner = $this->contentOwnerId( $post_id );
+
+		return SourceRepository::SCOPE_MINE === $scope ? $owner === $user_id : $owner !== $user_id;
+	}
+
+	/**
+	 * Owner of a content row: the Google sync owner, else the importing user, else the post author.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function contentOwnerId( int $post_id ): int {
+		$source = $this->source_repository->getSource( $post_id );
+
+		if ( null !== $source ) {
+			return absint( $source['sync_owner_user_id'] ?? 0 );
+		}
+
+		$record   = $this->provenance->get( $post_id );
+		$imported = is_array( $record ) ? absint( $record['importedByUserId'] ?? 0 ) : 0;
+
+		if ( $imported > 0 ) {
+			return $imported;
+		}
+
+		$post = get_post( $post_id );
+
+		return $post instanceof WP_Post ? absint( $post->post_author ) : 0;
+	}
+
+	/**
+	 * Add `ownerId`, `readOnly`, and Google display state; existing keys stay unchanged.
+	 *
+	 * @param array<string,mixed> $item    Formatted content item.
+	 * @param int                 $user_id Caller.
+	 * @return array<string,mixed>
+	 */
+	private function decorateItem( array $item, int $user_id ): array {
+		$owner            = $this->contentOwnerId( absint( $item['postId'] ?? 0 ) );
+		$item['ownerId']  = $owner;
+		$item['readOnly'] = $owner !== $user_id;
+
+		if ( isset( $item['provenance']['source'] ) && is_array( $item['provenance']['source'] ) ) {
+			$item['provenance']['source'] = $this->displayStatus()->decorate( $item['provenance']['source'], $user_id );
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Injected display-state mapper or a default reading local connection state.
+	 */
+	private function displayStatus(): SourceDisplayStatus {
+		if ( null === $this->display_status ) {
+			$this->display_status = new SourceDisplayStatus(
+				$this->source_repository,
+				new GoogleConnectionDirectory( new EncryptionService() )
+			);
+		}
+
+		return $this->display_status;
 	}
 
 	/**

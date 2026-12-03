@@ -1,7 +1,8 @@
 import { addQueryArgs } from '@wordpress/url';
 
 import { request } from './client';
-import type { SourceContentResponse, SourceFilters, SourceRecord, SourcesResponse, SyncResult } from './types';
+import type { ContentListQuery, ContentListResponse } from './journey-types';
+import type { OwnershipScope, SourceContentResponse, SourceFilters, SourceRecord, SourcesResponse, SyncResult } from './types';
 
 export type SyncMode = 'inline' | 'background';
 
@@ -30,7 +31,29 @@ export const listSources = (filters: SourceFilters = {}): Promise<SourcesRespons
     post_type: filters.postType || undefined,
     search: filters.search || undefined,
     status: filters.status || undefined,
-    folder_watch_id: filters.folderWatchId || undefined
+    folder_watch_id: filters.folderWatchId || undefined,
+    scope: filters.scope || undefined
+  }));
+};
+
+/**
+ * Mixed Google and one-time listing limited to one ownership scope.
+ * Kind (content type), search, and sort behave exactly as in the unscoped listing.
+ */
+export const listContentInScope = (
+  scope: OwnershipScope,
+  query: Omit<ContentListQuery, 'scope'> = {}
+): Promise<ContentListResponse> => {
+  return request<ContentListResponse>(addQueryArgs('content', {
+    scope,
+    page: query.page,
+    perPage: query.perPage,
+    kind: query.kind,
+    postType: query.postType || undefined,
+    search: query.search || undefined,
+    orderBy: query.orderBy,
+    order: query.order,
+    postId: query.postId
   }));
 };
 

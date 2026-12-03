@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace DocSyncWP\Rest;
 
+use DocSyncWP\Auth\GoogleConnectionDirectory;
 use DocSyncWP\Auth\GoogleOAuthService;
 use DocSyncWP\Auth\OAuthContinuationStore;
 use DocSyncWP\Auth\TokenStore;
+use DocSyncWP\Security\EncryptionService;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -40,6 +42,13 @@ final class OAuthController {
 	private TokenStore $token_store;
 
 	/**
+	 * Local connection directory for `connectionState`; built lazily when not injected.
+	 *
+	 * @var GoogleConnectionDirectory|null
+	 */
+	private ?GoogleConnectionDirectory $connections = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param GoogleOAuthService $oauth       Google OAuth service.
@@ -60,6 +69,15 @@ final class OAuthController {
 			'googleOAuth' => $this->oauth,
 			'tokenStore'  => $this->token_store,
 		);
+	}
+
+	/**
+	 * Inject the local connection directory used for `connectionState`.
+	 *
+	 * @param GoogleConnectionDirectory $connections Connection directory.
+	 */
+	public function setConnectionDirectory( GoogleConnectionDirectory $connections ): void {
+		$this->connections = $connections;
 	}
 
 	/**
@@ -136,10 +154,15 @@ final class OAuthController {
 	/**
 	 * Get the current user's Google account connection status.
 	 *
+	 * `connectionState` is classified from stored token data only: a readable
+	 * refresh token with the required scope is `connected` even after the
+	 * access token (`expiresAt`) lapses. No Google request is made.
+	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function getAccount(): WP_REST_Response|WP_Error {
-		$token = $this->token_store->get( get_current_user_id() );
+		$user_id = get_current_user_id();
+		$token   = $this->token_store->get( $user_id );
 
 		if ( is_wp_error( $token ) ) {
 			return $token;
@@ -153,6 +176,7 @@ final class OAuthController {
 					'requiredScope'     => GoogleOAuthService::DRIVE_READONLY_SCOPE,
 					'hasDriveFileScope' => false,
 					'driveFileScope'    => GoogleOAuthService::DRIVE_FILE_SCOPE,
+					'connectionState'   => $this->connectionDirectory()->stateForUser( $user_id ),
 				)
 			);
 		}
@@ -170,8 +194,20 @@ final class OAuthController {
 				'requiredScope'      => GoogleOAuthService::DRIVE_READONLY_SCOPE,
 				'hasDriveFileScope'  => GoogleOAuthService::hasDriveFileScope( (string) $token['scope'] ),
 				'driveFileScope'     => GoogleOAuthService::DRIVE_FILE_SCOPE,
+				'connectionState'    => $this->connectionDirectory()->stateForUser( $user_id ),
 			)
 		);
+	}
+
+	/**
+	 * Injected connection directory or a default over the same encrypted token meta.
+	 */
+	private function connectionDirectory(): GoogleConnectionDirectory {
+		if ( null === $this->connections ) {
+			$this->connections = new GoogleConnectionDirectory( new EncryptionService() );
+		}
+
+		return $this->connections;
 	}
 
 	/**
