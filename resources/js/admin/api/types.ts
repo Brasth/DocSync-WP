@@ -144,6 +144,8 @@ export type WorkspaceFolderWatchSummary = {
 
 export type WorkspaceCronHealth = {
   lastRunAt: string;
+  /** Next site-wide scheduled sync; empty when none is queued. */
+  nextRunAt?: string;
   stalled: boolean;
   wpCronDisabled?: boolean;
 };
@@ -271,6 +273,8 @@ export type SourceRecord = {
   lastHash: string;
   lastSyncedAt: string;
   syncOwnerUserId: number;
+  /** Display name of the user whose Google account syncs this Doc; empty when unknown. */
+  syncOwnerDisplayName?: string;
   exportFormat: string;
   lastSyncMethod?: 'html_zip' | 'docs_api_fallback' | null;
   layoutPreset?: string | null;

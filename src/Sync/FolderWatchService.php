@@ -423,7 +423,7 @@ final class FolderWatchService {
 	/**
 	 * Safe cron-health snapshot for the workspace route.
 	 *
-	 * @return array{lastRunAt:string,stalled:bool,wpCronDisabled:bool}
+	 * @return array{lastRunAt:string,nextRunAt:string,stalled:bool,wpCronDisabled:bool}
 	 */
 	public function cronHealth(): array {
 		$intervals = array();
@@ -446,7 +446,13 @@ final class FolderWatchService {
 			}
 		}
 
-		return ( new CronHeartbeat() )->snapshot( $intervals );
+		$health = ( new CronHeartbeat() )->snapshot( $intervals );
+		$next   = wp_next_scheduled( SyncCron::HOOK );
+
+		// Next site-wide scheduled sync, shown beside the last run. Empty when none is queued.
+		$health['nextRunAt'] = false === $next ? '' : gmdate( 'c', (int) $next );
+
+		return $health;
 	}
 
 	/**

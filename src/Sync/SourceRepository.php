@@ -977,7 +977,8 @@ final class SourceRepository {
 			return null;
 		}
 
-		$edit_link = get_edit_post_link( $post_id, 'raw' );
+		$edit_link  = get_edit_post_link( $post_id, 'raw' );
+		$owner_user = get_userdata( absint( $source['sync_owner_user_id'] ) );
 
 		return array(
 			'postId'                => $post_id,
@@ -996,6 +997,7 @@ final class SourceRepository {
 			'layoutPreset'          => '' !== $source['layout_preset'] ? $source['layout_preset'] : null,
 			'lastLayoutFingerprint' => $source['last_layout_hash'],
 			'syncOwnerUserId'       => $source['sync_owner_user_id'],
+			'syncOwnerDisplayName'  => $owner_user instanceof \WP_User ? (string) $owner_user->display_name : '',
 			'exportFormat'          => $source['export_format'],
 			'elementorSync'         => $source['elementor_sync'],
 			'elementorPreset'       => '' !== $source['elementor_preset'] ? $source['elementor_preset'] : null,

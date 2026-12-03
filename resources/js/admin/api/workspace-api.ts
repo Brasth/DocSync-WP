@@ -46,6 +46,7 @@ const normalizeFolderWatchSummary = (
 const normalizeCronHealth = (health: WorkspaceCronHealth | undefined): WorkspaceCronHealth => ({
   wpCronDisabled: Boolean(health?.wpCronDisabled),
   lastRunAt: typeof health?.lastRunAt === 'string' ? health.lastRunAt : '',
+  nextRunAt: typeof health?.nextRunAt === 'string' ? health.nextRunAt : '',
   stalled: health?.stalled === true
 });
 
