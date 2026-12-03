@@ -1,0 +1,319 @@
+[
+  {
+    "slug": "main",
+    "status": "FAIL",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 916
+    },
+    "differingPixels": 1846,
+    "totalPixels": 1025920,
+    "maxChannelDelta": 243,
+    "bounds": {
+      "top": 175,
+      "bottom": 528,
+      "left": 167,
+      "right": 1070
+    },
+    "bands": [
+      [
+        175,
+        197
+      ],
+      [
+        241,
+        248
+      ],
+      [
+        396,
+        406
+      ],
+      [
+        494,
+        498
+      ],
+      [
+        504,
+        518
+      ],
+      [
+        524,
+        528
+      ]
+    ]
+  },
+  {
+    "slug": "folders",
+    "status": "FAIL",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 33328,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 234,
+    "bounds": {
+      "top": 416,
+      "bottom": 605,
+      "left": 21,
+      "right": 1098
+    },
+    "bands": [
+      [
+        416,
+        428
+      ],
+      [
+        463,
+        499
+      ],
+      [
+        512,
+        516
+      ],
+      [
+        532,
+        605
+      ]
+    ]
+  },
+  {
+    "slug": "folder-detail",
+    "status": "FAIL",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 5330,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 255,
+    "bounds": {
+      "top": 282,
+      "bottom": 488,
+      "left": 70,
+      "right": 1053
+    },
+    "bands": [
+      [
+        282,
+        298
+      ],
+      [
+        317,
+        326
+      ],
+      [
+        331,
+        343
+      ],
+      [
+        375,
+        387
+      ],
+      [
+        422,
+        434
+      ],
+      [
+        461,
+        488
+      ]
+    ]
+  },
+  {
+    "slug": "sources-empty",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-loading",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-disconnected",
+    "status": "FAIL",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 6611,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 175,
+    "bounds": {
+      "top": 196,
+      "bottom": 608,
+      "left": 112,
+      "right": 1061
+    },
+    "bands": [
+      [
+        196,
+        208
+      ],
+      [
+        215,
+        227
+      ],
+      [
+        305,
+        317
+      ],
+      [
+        596,
+        608
+      ]
+    ]
+  },
+  {
+    "slug": "sources-editor",
+    "status": "FAIL",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 1013,
+    "totalPixels": 1008000,
+    "maxChannelDelta": 232,
+    "bounds": {
+      "top": 167,
+      "bottom": 179,
+      "left": 227,
+      "right": 788
+    },
+    "bands": [
+      [
+        167,
+        179
+      ]
+    ]
+  },
+  {
+    "slug": "phone-sources",
+    "status": "FAIL",
+    "crop": {
+      "x": 0,
+      "y": 46,
+      "width": 390,
+      "height": 798
+    },
+    "differingPixels": 12278,
+    "totalPixels": 311220,
+    "maxChannelDelta": 243,
+    "bounds": {
+      "top": 139,
+      "bottom": 796,
+      "left": 1,
+      "right": 388
+    },
+    "bands": [
+      [
+        139,
+        157
+      ],
+      [
+        194,
+        199
+      ],
+      [
+        664,
+        668
+      ],
+      [
+        674,
+        687
+      ],
+      [
+        704,
+        705
+      ],
+      [
+        719,
+        740
+      ],
+      [
+        742,
+        796
+      ]
+    ]
+  },
+  {
+    "slug": "phone-folder",
+    "status": "FAIL",
+    "crop": {
+      "x": 0,
+      "y": 46,
+      "width": 390,
+      "height": 798
+    },
+    "differingPixels": 29155,
+    "totalPixels": 311220,
+    "maxChannelDelta": 255,
+    "bounds": {
+      "top": 304,
+      "bottom": 706,
+      "left": 13,
+      "right": 376
+    },
+    "bands": [
+      [
+        304,
+        315
+      ],
+      [
+        356,
+        365
+      ],
+      [
+        417,
+        429
+      ],
+      [
+        486,
+        498
+      ],
+      [
+        534,
+        567
+      ],
+      [
+        603,
+        634
+      ],
+      [
+        654,
+        706
+      ]
+    ]
+  }
+]
