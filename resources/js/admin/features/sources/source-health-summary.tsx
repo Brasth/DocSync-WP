@@ -10,6 +10,8 @@ type Props = {
   summary: WorkspaceSourceSummary;
   /** WP-Cron's last scheduled run; omitted text when unknown. */
   lastRunAt?: string;
+  /** Next scheduled run; the "next" part is left out when unknown. */
+  nextRunAt?: string;
   phone?: boolean;
 };
 
@@ -17,7 +19,7 @@ type Props = {
  * Health card. "Synced" is the exact display-state count added beside the unchanged
  * `healthy` count, which stays available to assistive technology.
  */
-export const SourceHealthSummary = ({ summary, lastRunAt = '', phone = false }: Props): JSX.Element | null => {
+export const SourceHealthSummary = ({ summary, lastRunAt = '', nextRunAt = '', phone = false }: Props): JSX.Element | null => {
   if (summary.total === 0) {
     return null;
   }
@@ -25,6 +27,7 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', phone = false }: 
   const capped = summary.capped || summary.truncated;
   const attention = summary.byStatus.Error;
   const lastRun = parseTimestamp(lastRunAt);
+  const nextRun = parseTimestamp(nextRunAt);
   const healthyNote = sprintf(
     /* translators: %s: count of sources whose last recorded sync succeeded or was skipped as unchanged. */
     __('%s healthy (last sync succeeded or was unchanged).', TEXT_DOMAIN),
@@ -63,11 +66,18 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', phone = false }: 
         </div>
         {lastRun ? (
           <div className="dsd-num dsd-meta">
-            {sprintf(
-              /* translators: %s: time of the last scheduled sync run. */
-              __('Last scheduled sync %s', TEXT_DOMAIN),
-              formatDayTime(lastRun)
-            )}
+            {nextRun
+              ? sprintf(
+                /* translators: 1: time of the last scheduled sync run, 2: time of the next one. */
+                __('Last scheduled sync %1$s · next %2$s', TEXT_DOMAIN),
+                formatDayTime(lastRun),
+                formatDayTime(nextRun)
+              )
+              : sprintf(
+                /* translators: %s: time of the last scheduled sync run. */
+                __('Last scheduled sync %s', TEXT_DOMAIN),
+                formatDayTime(lastRun)
+              )}
           </div>
         ) : null}
       </div>
@@ -77,15 +87,28 @@ export const SourceHealthSummary = ({ summary, lastRunAt = '', phone = false }: 
   );
 };
 
-/** Disconnected board: the same counts, muted, with Paused in place of Synced. */
+/**
+ * Disconnected board: the same counts, muted, with Paused in place of Synced, and the
+ * viewer's newest successful sync when one is recorded.
+ */
 export const SourcePausedSummary = ({ summary }: { summary: WorkspaceSourceSummary }): JSX.Element => {
   const capped = summary.capped || summary.truncated;
+  const lastSynced = parseTimestamp(summary.mineLastSyncedAt);
 
   return (
     <section aria-label={__('Source health', TEXT_DOMAIN)} className="dsd-card dsd-health dsd-health--paused">
       <div><div className="dsd-num dsd-stat__value">{formatCount(summary.total, capped)}</div><div className="dsd-stat__label">{__('Linked Docs', TEXT_DOMAIN)}</div></div>
       <div><div className="dsd-num dsd-stat__value dsd-tone-muted">{formatCount(summary.byStatus.Paused, capped)}</div><div className="dsd-stat__label">{__('Paused', TEXT_DOMAIN)}</div></div>
       <div><div className="dsd-num dsd-stat__value dsd-tone-muted">{formatCount(summary.syncing, capped)}</div><div className="dsd-stat__label">{__('Syncing', TEXT_DOMAIN)}</div></div>
+      {lastSynced ? (
+        <div className="dsd-num dsd-health__aside">
+          {sprintf(
+            /* translators: %s: time of the viewer's most recent successful sync. */
+            __('Last successful sync %s', TEXT_DOMAIN),
+            formatDayTime(lastSynced)
+          )}
+        </div>
+      ) : null}
     </section>
   );
 };

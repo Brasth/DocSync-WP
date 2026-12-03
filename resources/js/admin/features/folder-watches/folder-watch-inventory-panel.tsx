@@ -1,7 +1,7 @@
 import { Fragment, createElement, useMemo, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
-import type { FolderInventoryDocument, FolderInventoryNode, FolderSelectedActionResult } from '../../api';
+import type { FolderInventoryDocument, FolderInventoryNode, FolderSelectedActionResult, FolderWatchParent } from '../../api';
 import { ChevronDownIcon, ChevronRightIcon, DotsIcon, RowMenu, type RowMenuItem, SearchIcon } from '../sources/source-row-menu';
 import { StatusPillView } from '../sources/sources-content-table';
 import { postStatusLabel, reasonLabel } from '../sources/source-status';
@@ -47,11 +47,21 @@ const DocTile = ({ doc, size }: { doc: FolderInventoryDocument; size: number }):
   );
 };
 
-const FolderTile = ({ size }: { size: number }): JSX.Element => (
-  <span className="dsd-fi dsd-fi--folder" style={{ width: `${size}px`, height: `${size}px` }}>
-    <FolderGlyph filled size={size === 32 ? 16 : 15} />
+const FolderTile = ({ size, muted = false }: { size: number; muted?: boolean }): JSX.Element => (
+  <span className={muted ? 'dsd-fi dsd-fi--muted' : 'dsd-fi dsd-fi--folder'} style={{ width: `${size}px`, height: `${size}px` }}>
+    <FolderGlyph color="#8c8f94" filled={!muted} size={size === 32 ? 16 : 15} />
   </span>
 );
+
+/** "3 posts": Docs under the folder that already have a WordPress post. */
+const postsLabel = (node: FolderInventoryNode): string => {
+  const count = node.postCount ?? 0;
+
+  /* translators: %d: WordPress posts created from the folder's Docs. */
+  return sprintf(_n('%d post', '%d posts', count, TEXT_DOMAIN), count);
+};
+
+const driveFolderUrl = (folderId: string): string => `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
 
 const outcomeText = (result: FolderSelectedActionResult | undefined, action: string | undefined): string => {
   if (!result) {
@@ -76,6 +86,10 @@ type Props = {
   phone: boolean;
   busy: boolean;
   onInclude: (fileId: string) => void;
+  /** Exclude or include a whole subfolder and every Doc under it. */
+  onFolderExcluded: (folderId: string, excluded: boolean) => void;
+  /** Drive folders above the watched folder, shown before it in the path. */
+  parentPath?: FolderWatchParent[];
   /** When false, omit the bar so a parent frame can mount it outside the scroll child. */
   showSelectionBar?: boolean;
 };
@@ -86,6 +100,8 @@ export const FolderWatchInventoryPanel = ({
   phone,
   busy,
   onInclude,
+  onFolderExcluded,
+  parentPath = [],
   showSelectionBar = true
 }: Props): JSX.Element => {
   const [search, setSearch] = useState('');
@@ -97,6 +113,11 @@ export const FolderWatchInventoryPanel = ({
   const currentNode = folderView ? overview.folders.find((node) => node.id === folderView.folderId) ?? null : null;
   const childFolders: FolderInventoryNode[] = folderView ? orderedFolders(overview.folders).filter((node) => node.parentId === folderView.folderId && folderView.folderId !== '') : [];
   const lockActions = readOnly || inventory.acting || busy;
+  // A folder excluded only through its parent is included by including that parent.
+  const parentNode = currentNode?.parentId ? overview.folders.find((node) => node.id === currentNode.parentId) : undefined;
+  const directlyExcluded = Boolean(currentNode?.excluded) && !parentNode?.excluded;
+  // Rows inside an excluded folder are excluded through it, so they offer no include of their own.
+  const canIncludeRows = !readOnly && !currentNode?.excluded;
 
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -135,7 +156,7 @@ export const FolderWatchInventoryPanel = ({
     ...(!readOnly && doc.status === 'Error' ? [{ kind: 'item' as const, key: 'retry', label: __('Retry', TEXT_DOMAIN), icon: null, onSelect: () => void inventory.runAction('retry', [doc.fileId]) }] : []),
     ...(!readOnly && doc.status !== 'Excluded' ? [{ kind: 'item' as const, key: 'sync', label: __('Sync now', TEXT_DOMAIN), icon: null, onSelect: () => void inventory.runAction('sync', [doc.fileId]) }] : []),
     ...(!readOnly && doc.status !== 'Excluded' ? [{ kind: 'item' as const, key: 'exclude', label: __('Exclude', TEXT_DOMAIN), icon: null, onSelect: () => void inventory.runAction('exclude', [doc.fileId]) }] : []),
-    ...(!readOnly && doc.status === 'Excluded' ? [{ kind: 'item' as const, key: 'include', label: __('Include', TEXT_DOMAIN), icon: null, onSelect: () => onInclude(doc.fileId) }] : []),
+    ...(!readOnly && doc.status === 'Excluded' && !doc.excludedByFolder ? [{ kind: 'item' as const, key: 'include', label: __('Include', TEXT_DOMAIN), icon: null, onSelect: () => onInclude(doc.fileId) }] : []),
     ...(doc.webViewLink ? [{ kind: 'item' as const, key: 'open', label: __('Open Google Doc', TEXT_DOMAIN), icon: null, href: doc.webViewLink, external: true }] : []),
     ...(doc.editUrl ? [{ kind: 'item' as const, key: 'edit', label: __('Edit post', TEXT_DOMAIN), icon: null, href: doc.editUrl }] : [])
   ];
@@ -145,13 +166,14 @@ export const FolderWatchInventoryPanel = ({
       return (
         <Fragment>
           <a href={doc.editUrl || doc.postLink || undefined}>{doc.postTitle || __('Untitled post', TEXT_DOMAIN)}</a>
-          {doc.postStatus ? <span className="dsd-m"> · {postStatusLabel(doc.postStatus)}</span> : null}
+          {doc.postStatus ? ' ' : null}
+          {doc.postStatus ? <span className="dsd-m">{`· ${postStatusLabel(doc.postStatus)}`}</span> : null}
         </Fragment>
       );
     }
 
     if (doc.status === 'Error') {
-      return <span className="dsd-m dsd-tone-error">{__('Not created', TEXT_DOMAIN)} · {reasonLabel(doc.reasonCode)}</span>;
+      return <span className="dsd-m dsd-tone-error">{`${__('Not created', TEXT_DOMAIN)} · ${reasonLabel(doc.reasonCode)}`}</span>;
     }
 
     return <span className="dsd-m">—</span>;
@@ -215,7 +237,7 @@ export const FolderWatchInventoryPanel = ({
               }}
               value={optionValue(view)}
             >
-              {orderedFolders(overview.folders).map((node) => (
+              {orderedFolders(overview.folders).filter((node) => !node.excluded).map((node) => (
                 <option key={node.id} value={`folder:${node.id}`}>
                   {node.id === rootNode?.id
                     /* translators: 1: folder name, 2: Doc count. */
@@ -234,15 +256,15 @@ export const FolderWatchInventoryPanel = ({
         {resultLine}
         <section aria-busy={inventory.loading} className="dsd-card dsd-phone-inv">
           <div className="dsd-phone-inv__head dsd-num">{countText}</div>
-          {visibleFolders.map((node) => (
+          {visibleFolders.filter((node) => !node.excluded).map((node) => (
             <button className="dsd-pi-row dsd-pi-row--folder" key={node.id} onClick={() => inventory.openView({ kind: 'folder', folderId: node.id })} type="button">
               <FolderTile size={32} />
               <span className="dsd-pi-row__main">
                 <strong className="dsd-truncate">{node.name}</strong>
                 <span className="dsd-meta">
                   {node.syncedCount === node.totalDocumentCount
-                    /* translators: %d: Docs in the folder. */
-                    ? sprintf(__('%d Docs · all synced', TEXT_DOMAIN), node.totalDocumentCount)
+                    /* translators: %s: post count, such as "3 posts". */
+                    ? sprintf(__('%s · all synced', TEXT_DOMAIN), postsLabel(node))
                     /* translators: 1: synced Docs, 2: Docs in the folder. */
                     : sprintf(__('%1$d of %2$d synced', TEXT_DOMAIN), node.syncedCount, node.totalDocumentCount)}
                 </span>
@@ -295,6 +317,12 @@ export const FolderWatchInventoryPanel = ({
     <div className="dsd-inv">
       <div className="dsd-inv__bar">
         <nav aria-label={__('Path', TEXT_DOMAIN)} className="dsd-path">
+          {view?.kind === 'status' ? null : parentPath.map((parent) => (
+            <Fragment key={parent.id}>
+              <a className="dsd-path__link" href={driveFolderUrl(parent.id)} rel="noreferrer" target="_blank">{parent.name}</a>
+              <span aria-hidden="true" className="dsd-path__sep">/</span>
+            </Fragment>
+          ))}
           {view?.kind === 'status' ? <span className="dsd-path__current">{titleText}</span> : trail.map((node, index) => (
             <Fragment key={node.id}>
               {index > 0 ? <span aria-hidden="true" className="dsd-path__sep">/</span> : null}
@@ -306,6 +334,11 @@ export const FolderWatchInventoryPanel = ({
           <span className="dsd-num dsd-path__count">{countText}</span>
         </nav>
         <div className="dsd-inv__tools">
+          {!readOnly && currentNode && currentNode.parentId !== null && (currentNode.excluded ? directlyExcluded : true) ? (
+            <button className="dsd-btn" disabled={lockActions} onClick={() => onFolderExcluded(currentNode.id, !currentNode.excluded)} type="button">
+              {currentNode.excluded ? __('Include folder', TEXT_DOMAIN) : __('Exclude folder', TEXT_DOMAIN)}
+            </button>
+          ) : null}
           <span className="dsd-search dsd-search--small">
             <SearchIcon size={14} />
             <input
@@ -352,31 +385,57 @@ export const FolderWatchInventoryPanel = ({
               ) : null}
             </th>
             <th>{__('Name', TEXT_DOMAIN)}</th>
-            <th style={{ width: '110px' }}>{__('Modified', TEXT_DOMAIN)}</th>
-            <th style={{ width: '230px' }}>{__('WordPress post', TEXT_DOMAIN)}</th>
-            <th style={{ width: '130px' }}>{__('Sync', TEXT_DOMAIN)}</th>
-            <th style={{ width: '34px' }}><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
+            <th className="dsd-ex__modified">{__('Modified', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__post">{__('WordPress post', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__sync">{__('Sync', TEXT_DOMAIN)}</th>
+            <th className="dsd-ex__actions"><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
           </tr>
         </thead>
         <tbody>
           {visibleFolders.map((node) => (
-            <tr key={node.id}>
+            <tr className={node.excluded ? 'is-muted' : undefined} key={node.id}>
               <td />
               <td>
                 <button className="dsd-nm" onClick={() => inventory.openView({ kind: 'folder', folderId: node.id })} type="button">
-                  <FolderTile size={28} /><span className="dsd-truncate">{node.name}</span>
+                  <FolderTile muted={node.excluded} size={28} /><span className="dsd-truncate">{node.name}</span>
                 </button>
               </td>
-              <td className="dsd-m">—</td>
-              <td className="dsd-m">
-                {/* translators: %d: Docs in the folder. */}
-                {sprintf(__('%d Docs', TEXT_DOMAIN), node.totalDocumentCount)}
-              </td>
-              <td className="dsd-m dsd-num">
-                {/* translators: 1: synced Docs, 2: Docs in the folder. */}
-                {sprintf(__('%1$d of %2$d synced', TEXT_DOMAIN), node.syncedCount, node.totalDocumentCount)}
-              </td>
-              <td><ChevronRightIcon color="#646970" size={14} /></td>
+              <td className="dsd-m dsd-num">{formatBoardDay(node.modifiedTime ?? undefined) || '—'}</td>
+              <td className="dsd-m">{node.excluded ? '—' : postsLabel(node)}</td>
+              {node.excluded ? (
+                <td className="dsd-m">
+                  {`${__('Excluded', TEXT_DOMAIN)}${canIncludeRows ? ' · ' : ''}`}
+                  {!canIncludeRows ? null : (
+                    // An inline link in the cell's own text run, as the board draws it.
+                    <a
+                      aria-disabled={lockActions || undefined}
+                      href="#include-folder"
+                      onClick={(event) => {
+                        event.preventDefault();
+
+                        if (!lockActions) {
+                          onFolderExcluded(node.id, false);
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === ' ' && !lockActions) {
+                          event.preventDefault();
+                          onFolderExcluded(node.id, false);
+                        }
+                      }}
+                      role="button"
+                    >
+                      {__('include', TEXT_DOMAIN)}
+                    </a>
+                  )}
+                </td>
+              ) : (
+                <td className="dsd-m dsd-num">
+                  {/* translators: 1: synced Docs, 2: Docs in the folder. */}
+                  {sprintf(__('%1$d of %2$d synced', TEXT_DOMAIN), node.syncedCount, node.totalDocumentCount)}
+                </td>
+              )}
+              <td><ChevronRightIcon color={node.excluded ? '#a7aaad' : '#646970'} size={14} /></td>
             </tr>
           ))}
           {rows.map((doc) => {
@@ -403,8 +462,8 @@ export const FolderWatchInventoryPanel = ({
                   </a>
                 </td>
                 <td className="dsd-m dsd-num">
-                  {formatBoardDay(doc.modifiedTime) || '—'}
-                  {doc.status === 'Changed' ? <span className="dsd-edited"> · {__('edited', TEXT_DOMAIN)}</span> : null}
+                  {`${formatBoardDay(doc.modifiedTime) || '—'}${doc.status === 'Changed' ? ' ' : ''}`}
+                  {doc.status === 'Changed' ? <span className="dsd-edited">{`· ${__('edited', TEXT_DOMAIN)}`}</span> : null}
                 </td>
                 <td className="dsd-post-cell">{postCell(doc)}</td>
                 <td>

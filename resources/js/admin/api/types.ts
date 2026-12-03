@@ -113,6 +113,8 @@ export type WorkspaceSourceSummary = {
   others: number;
   /** Every count stopped at the server scan cap. */
   capped: boolean;
+  /** Newest successful sync among the viewer's own sources (UTC); empty when none or capped. */
+  mineLastSyncedAt: string;
 };
 
 /** Watch records, not Docs. A paused watch is never counted as failed. */
@@ -144,6 +146,8 @@ export type WorkspaceFolderWatchSummary = {
 
 export type WorkspaceCronHealth = {
   lastRunAt: string;
+  /** Next site-wide scheduled sync; empty when none is queued. */
+  nextRunAt?: string;
   stalled: boolean;
   wpCronDisabled?: boolean;
 };
@@ -176,6 +180,8 @@ export type GoogleAccount = {
   requiredScope?: string;
   /** Local classification of stored token data; an expired access token with a refresh token is still `connected`. */
   connectionState?: SettingsConnectionState;
+  /** UTC time Google rejected the stored refresh token; empty or absent when not recorded. */
+  signedOutAt?: string;
 };
 
 export type DocumentMetadata = {
@@ -271,6 +277,8 @@ export type SourceRecord = {
   lastHash: string;
   lastSyncedAt: string;
   syncOwnerUserId: number;
+  /** Display name of the user whose Google account syncs this Doc; empty when unknown. */
+  syncOwnerDisplayName?: string;
   exportFormat: string;
   lastSyncMethod?: 'html_zip' | 'docs_api_fallback' | null;
   layoutPreset?: string | null;
@@ -327,11 +335,20 @@ export type FolderWatchRecord = {
   overflow: boolean;
   failed: FolderWatchFailedItem[];
   excludedFileIds?: string[];
+  /** Subfolders excluded as a whole; every Doc under them is Excluded. */
+  excludedFolderIds?: string[];
+  /** Drive folders above the watched folder, outermost first, without the Drive root. */
+  parentPath?: FolderWatchParent[];
   lastScanAt: string;
   nextScanAt?: string;
   ownerDisplayName?: string;
   lastError: string;
   createdAt: string;
+};
+
+export type FolderWatchParent = {
+  id: string;
+  name: string;
 };
 
 export type FolderInventoryFolderNode = {
@@ -357,6 +374,12 @@ export type FolderInventoryNode = FolderInventoryFolderNode & {
   /** Loaded Docs in this folder and its walked subfolders. */
   totalDocumentCount: number;
   syncedCount: number;
+  /** Loaded Docs in this folder and its subfolders that have a WordPress post. */
+  postCount?: number;
+  /** Drive's modified time; null for the watched folder itself, which is not fetched. */
+  modifiedTime?: string | null;
+  /** Excluded as a whole, directly or through a folder above it. */
+  excluded?: boolean;
 };
 
 export type FolderInventoryDocument = {
@@ -378,6 +401,10 @@ export type FolderInventoryDocument = {
   /** Set only after a successful sync; null means unknown. */
   lastSyncedAt: string | null;
   member: boolean;
+  /** A WordPress post exists, even when the viewer may not open it. */
+  hasPost?: boolean;
+  /** Excluded because a folder above it is; include the folder, not the Doc. */
+  excludedByFolder?: boolean;
 };
 
 export type FolderInventoryQuery = {

@@ -22,6 +22,7 @@ final class DriveClient {
 
 	private const API_BASE_URL             = 'https://www.googleapis.com/drive/v3';
 	private const FOLDER_MIME_TYPE         = 'application/vnd.google-apps.folder';
+	private const MAX_ANCESTOR_LEVELS      = 10;
 	private const METADATA_FIELDS          = 'id,name,mimeType,modifiedTime,version,webViewLink,size,quotaBytesUsed,capabilities/canDownload';
 	private const DOCUMENT_LIST_FIELDS     = 'nextPageToken,incompleteSearch,files(id,name,mimeType,modifiedTime,version,webViewLink,size,quotaBytesUsed,capabilities/canDownload)';
 	private const DRIVE_ITEM_LIST_FIELDS   = 'nextPageToken,incompleteSearch,files(id,name,mimeType,modifiedTime,version,webViewLink,iconLink,size,quotaBytesUsed,capabilities/canDownload)';
@@ -587,6 +588,72 @@ final class DriveClient {
 		}
 
 		return $this->formatMetadataResponse( $data );
+	}
+
+	/**
+	 * Names of the folders above a folder, outermost first.
+	 *
+	 * The top-level root (My Drive or the shared drive itself) is left out. The
+	 * walk stops quietly at a parent the account cannot read, so a folder shared
+	 * from someone else's Drive returns the part of the path that is visible.
+	 *
+	 * @param int    $user_id   User ID.
+	 * @param string $folder_id Folder ID.
+	 * @return array<int,array{id:string,name:string}>|WP_Error Error only when the folder itself cannot be read.
+	 */
+	public function getFolderAncestors( int $user_id, string $folder_id ): array|WP_Error {
+		$folder_id = trim( $folder_id );
+
+		if ( '' === $folder_id || 'root' === $folder_id ) {
+			return array();
+		}
+
+		$ancestors = array();
+		$current   = $folder_id;
+
+		for ( $level = 0; $level <= self::MAX_ANCESTOR_LEVELS; ++$level ) {
+			$response = $this->requestJson(
+				$user_id,
+				add_query_arg(
+					array(
+						'fields'            => 'id,name,parents',
+						'supportsAllDrives' => 'true',
+					),
+					self::API_BASE_URL . '/files/' . rawurlencode( $current )
+				)
+			);
+
+			if ( is_wp_error( $response ) ) {
+				if ( 0 === $level ) {
+					return $response;
+				}
+
+				// This parent is unreadable: keep the part of the path that is known.
+				break;
+			}
+
+			$parents = isset( $response['parents'] ) && is_array( $response['parents'] ) ? array_values( $response['parents'] ) : array();
+			$parent  = isset( $parents[0] ) && is_scalar( $parents[0] ) ? sanitize_text_field( (string) $parents[0] ) : '';
+
+			if ( '' === $parent ) {
+				// No parent: this is the root, which is not part of the path.
+				break;
+			}
+
+			if ( $level > 0 ) {
+				array_unshift(
+					$ancestors,
+					array(
+						'id'   => $current,
+						'name' => isset( $response['name'] ) && is_scalar( $response['name'] ) ? sanitize_text_field( (string) $response['name'] ) : '',
+					)
+				);
+			}
+
+			$current = $parent;
+		}
+
+		return $ancestors;
 	}
 
 	/**

@@ -292,6 +292,7 @@ final class FolderWatchService {
 		$excluded = $this->sanitizeIdList( $input['excludeFileIds'] ?? array() );
 		$pending  = $this->collectPendingFileIds( $listing['documents'], $excluded );
 		$watch    = $this->buildWatchRecord( $user_id, $input, $folder, $listing, $excluded, $pending );
+		$watch    = $this->withParentPath( $watch );
 
 		if ( ! $this->watches->save( $watch ) ) {
 			return new WP_Error(
@@ -386,6 +387,19 @@ final class FolderWatchService {
 			}
 		}
 
+		if ( array_key_exists( 'excludedFolderIds', $input ) ) {
+			$excluded_folder_ids = $this->sanitizeIdList( $input['excludedFolderIds'] );
+			$current_folders     = $this->sanitizeIdList( $watch['excludedFolderIds'] ?? array() );
+
+			sort( $excluded_folder_ids );
+			sort( $current_folders );
+
+			if ( $excluded_folder_ids !== $current_folders ) {
+				$watch['excludedFolderIds'] = $excluded_folder_ids;
+				$needs_reconcile            = true;
+			}
+		}
+
 		if ( $needs_reconcile ) {
 			$reconciled = $this->reconcileWatchInventory( $watch );
 
@@ -423,7 +437,7 @@ final class FolderWatchService {
 	/**
 	 * Safe cron-health snapshot for the workspace route.
 	 *
-	 * @return array{lastRunAt:string,stalled:bool,wpCronDisabled:bool}
+	 * @return array{lastRunAt:string,nextRunAt:string,stalled:bool,wpCronDisabled:bool}
 	 */
 	public function cronHealth(): array {
 		$intervals = array();
@@ -446,7 +460,13 @@ final class FolderWatchService {
 			}
 		}
 
-		return ( new CronHeartbeat() )->snapshot( $intervals );
+		$health = ( new CronHeartbeat() )->snapshot( $intervals );
+		$next   = wp_next_scheduled( SyncCron::HOOK );
+
+		// Next site-wide scheduled sync, shown beside the last run. Empty when none is queued.
+		$health['nextRunAt'] = false === $next ? '' : gmdate( 'c', (int) $next );
+
+		return $health;
 	}
 
 	/**
@@ -735,6 +755,8 @@ final class FolderWatchService {
 			'overflow'          => ! empty( $watch['overflow'] ),
 			'failed'            => array_values( (array) ( $watch['failed'] ?? array() ) ),
 			'excludedFileIds'   => array_values( (array) ( $watch['excludedFileIds'] ?? array() ) ),
+			'excludedFolderIds' => array_values( (array) ( $watch['excludedFolderIds'] ?? array() ) ),
+			'parentPath'        => self::parentPathOf( $watch ),
 			'lastScanAt'        => (string) ( $watch['lastScanAt'] ?? '' ),
 			'nextScanAt'        => false === $next_scan ? '' : gmdate( 'c', (int) $next_scan ),
 			'ownerDisplayName'  => $owner_name,
@@ -802,6 +824,12 @@ final class FolderWatchService {
 			$this->sync_service
 		);
 		$watch  = $runner->scan( $watch );
+
+		// The folder may have moved in Drive; refresh its path at most once a day, and only after a scan that reached Google.
+		if ( '' === (string) ( $watch['lastError'] ?? '' ) && self::parentPathIsStale( $watch ) ) {
+			$watch = $this->withParentPath( $watch );
+		}
+
 		$this->watches->save( $watch );
 
 		if ( array() !== (array) ( $watch['pendingFileIds'] ?? array() ) ) {
@@ -917,6 +945,7 @@ final class FolderWatchService {
 			'status'            => array() === $pending ? 'watching' : 'importing',
 			'pendingFileIds'    => $pending,
 			'excludedFileIds'   => $excluded,
+			'excludedFolderIds' => array(),
 			'failed'            => array(),
 			'importedCount'     => 0,
 			'totalCount'        => count( $pending ),
@@ -925,6 +954,62 @@ final class FolderWatchService {
 			'lastError'         => '',
 			'createdAt'         => gmdate( 'c' ),
 		);
+	}
+
+	/**
+	 * Stored folders above the watched folder, outermost first.
+	 *
+	 * @param array<string,mixed> $watch Watch record.
+	 * @return array<int,array{id:string,name:string}>
+	 */
+	public static function parentPathOf( array $watch ): array {
+		$path = array();
+
+		foreach ( (array) ( $watch['parentPath'] ?? array() ) as $entry ) {
+			if ( is_array( $entry ) && isset( $entry['id'], $entry['name'] ) && '' !== (string) $entry['name'] ) {
+				$path[] = array(
+					'id'   => (string) $entry['id'],
+					'name' => (string) $entry['name'],
+				);
+			}
+		}
+
+		return $path;
+	}
+
+	/**
+	 * Look up the folders above the watched folder and store them on the record.
+	 *
+	 * A failed lookup keeps the stored path. The check time advances either way,
+	 * so a folder that cannot be read is not asked about on every scan.
+	 *
+	 * @param array<string,mixed> $watch Watch record.
+	 * @return array<string,mixed>
+	 */
+	public function withParentPath( array $watch ): array {
+		$ancestors = $this->inventory->folderAncestors(
+			absint( $watch['ownerUserId'] ?? 0 ),
+			(string) ( $watch['folderId'] ?? 'root' )
+		);
+
+		if ( ! is_wp_error( $ancestors ) ) {
+			$watch['parentPath'] = $ancestors;
+		}
+
+		$watch['parentPathCheckedAt'] = gmdate( 'c' );
+
+		return $watch;
+	}
+
+	/**
+	 * Whether the stored parent path was never looked up or is older than a day.
+	 *
+	 * @param array<string,mixed> $watch Watch record.
+	 */
+	public static function parentPathIsStale( array $watch ): bool {
+		$checked = strtotime( (string) ( $watch['parentPathCheckedAt'] ?? '' ) );
+
+		return false === $checked || $checked < time() - DAY_IN_SECONDS;
 	}
 
 	/**
@@ -966,7 +1051,7 @@ final class FolderWatchService {
 			}
 		}
 
-		$excluded = $this->sanitizeIdList( $watch['excludedFileIds'] ?? array() );
+		$excluded = FolderWatchFolderExclusions::effectiveFileIds( $watch, $listing );
 
 		$watch['pendingFileIds'] = ( new FolderWatchReconciler() )->reconcilePending(
 			(array) ( $watch['pendingFileIds'] ?? array() ),
@@ -1024,7 +1109,7 @@ final class FolderWatchService {
 	}
 
 	/**
-	 * List selectable file IDs currently in the watched folder tree.
+	 * List selectable file IDs currently in the watched folder tree, without Docs in excluded folders.
 	 *
 	 * @param array<string,mixed> $watch Watch record.
 	 * @return array<int,string>|WP_Error
@@ -1041,7 +1126,8 @@ final class FolderWatchService {
 			return $listing;
 		}
 
-		$in_scope = array();
+		$in_scope           = array();
+		$in_excluded_folder = array_fill_keys( FolderWatchFolderExclusions::fileIds( $watch, $listing ), true );
 
 		foreach ( (array) ( $listing['documents'] ?? array() ) as $document ) {
 			if ( ! is_array( $document ) ) {
@@ -1050,7 +1136,7 @@ final class FolderWatchService {
 
 			$file_id = isset( $document['fileId'] ) ? sanitize_text_field( (string) $document['fileId'] ) : '';
 
-			if ( '' === $file_id || false === ( $document['selectable'] ?? true ) ) {
+			if ( '' === $file_id || false === ( $document['selectable'] ?? true ) || isset( $in_excluded_folder[ $file_id ] ) ) {
 				continue;
 			}
 

@@ -324,6 +324,7 @@ export const SourcesApp = (): JSX.Element => {
             email={app.account.googleAccountEmail || ''}
             onReconnect={() => void app.connectGoogle()}
             pausedCount={workspace.sourceSummary.mine}
+            signedOutAt={app.account.signedOutAt}
           />
           <SourcePausedSummary summary={workspace.sourceSummary} />
           {notices}
@@ -376,7 +377,7 @@ export const SourcesApp = (): JSX.Element => {
     return (
       <Fragment>
         {guidance}
-        <SourceHealthSummary lastRunAt={workspace.cronHealth?.lastRunAt} phone={phone} summary={workspace.sourceSummary} />
+        <SourceHealthSummary lastRunAt={workspace.cronHealth?.lastRunAt} nextRunAt={workspace.cronHealth?.nextRunAt} phone={phone} summary={workspace.sourceSummary} />
         {banner}
         {notices}
         {renderListing('admin', filterBar())}

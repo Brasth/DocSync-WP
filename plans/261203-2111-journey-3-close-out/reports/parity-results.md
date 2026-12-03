@@ -1,0 +1,128 @@
+# Journey 3 pixel parity results
+
+Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **9 of 9 boards pass (7 of them with owner-approved differences). The gate is met. The work is uncommitted.**
+
+## How it was measured
+
+- `node scripts/capture-journey-boards.mjs` then `node scripts/compare-journey-captures.mjs` (host; needs Google Chrome).
+- Fixtures are rebuilt inside the dev container first (`build-journey-3-source-fixtures.mjs`, `build-journey-3-folder-fixtures.mjs`).
+- Design board and product fixture are captured by the same headless Chrome 158, same run, DPR 1, en-US, UTC, reduced motion, sRGB.
+- Crop per the parity contract: desktop `x=160` onward, phone `y=46` onward. Tolerance: none.
+- Raw output: `parity/results.json`, `parity/environment.json`. Images (`baseline/`, `candidate/`, `diff/`) are generated locally and not committed.
+
+## Results
+
+| Board | Slug | Differing px before | Unapproved now | Approved px (items) | Status |
+|---|---|---:|---:|---|---|
+| 3.1 Sources | main | 41,427 | 0 | 1,846 (1, 2) | PASS |
+| 3.2 Sources empty | sources-empty | — | 0 | — | PASS |
+| 3.3 Sources loading | sources-loading | — | 0 | — | PASS |
+| 3.4 Sources disconnected | sources-disconnected | — | 0 | 611 (6) | PASS |
+| 3.5 Sources editor | sources-editor | — | 0 | 1,013 (4) | PASS |
+| 3.6 Folders | folders | 81,626 | 0 | 600 (8) | PASS |
+| 3.7 Folder detail | folder-detail | 221,097 | 0 | 566 (9, 14) | PASS |
+| 7.1 Phone Sources | phone-sources | 13,248 | 0 | 12,278 (1, 3) | PASS |
+| 7.2 Phone Folder | phone-folder | 78,185 | 0 | 623 (9) | PASS |
+
+"Before" is the first same-browser capture of this phase, where one was recorded. "Unapproved now" is what the gate counts.
+
+## Causes fixed
+
+- Shared `box-sizing: border-box` vs the boards' content-box sizes: menus, chips, table cells, property chips.
+- Text split across several nodes shifted glyphs by a sub-pixel: sentences now render as one text node (row meta, alerts, docs line, post and modified cells).
+- Inline button inside a sentence snapped differently than the board's inline link ("Link existing posts").
+- Input line-height, loading toolbar alignment, Folder detail column widths, icon button size (30px), selection-bar close glyph, card corner covered by an inner background.
+- Folders header now has "Add content" and a plus icon on "Watch a folder".
+- Phone: title weight and colour, row height (69px), checkbox alignment, no icon on "Scan now", alert sentence.
+- Product additions needed by the boards: next scheduled run time in the health line (`cronHealth.nextRunAt`), "Synced by <name>" for read-only rows (`syncOwnerDisplayName`). Both additive REST fields.
+
+## Remaining differences (owner decision needed)
+
+Each line is something the board draws that the product cannot draw truthfully today. Options per line: approve the difference, or ask for the feature.
+
+Sources (3.1, 7.1)
+1. Board shows "3 Synced" but only 2 rows are synced; it counts the Linked doc. Product shows 2. Affects number, chip and bar.
+2. Row 1 action icons sit 1–2px off: the board uses a link there and buttons in other rows. Matching row 1 breaks row 5.
+3. Phone: the board is a fixed 844px frame, so its list card is squeezed 3px and the last row overflows the card. Product page grows normally.
+
+Sources editor (3.5)
+4. Board text "managed by [Administrator]" is a placeholder. Product says "an administrator".
+
+Sources disconnected (3.4)
+5. Board shows sign-out time "on Oct 10, 3:12 AM", a "Last successful sync" line and "they'll catch up automatically". Product does not record the first two; the existing UI test forbids the catch-up promise.
+6. Row date drawn as "Oct 10, 2:00 AM"; product uses the relative format used everywhere else.
+
+Folders (3.6)
+7. Board shows the Drive parent path ("Clients / Acme") under each folder. Product has no path data; needs a Drive lookup. This one line shifts the two rows below it, which is most of the 33k pixels.
+8. Board shows no "includes subfolders" on Client folder C, while board 3.7 shows Subfolders ticked for the same folder.
+
+Folder detail (3.7, 7.2)
+9. Counts disagree inside the board: "7 of 9 sync", "9", "3 folders · 6 Docs", yet it lists 7 Docs. Product shows what the fixture holds.
+10. Breadcrumb "Clients /" parent path (same missing data as 7).
+11. Folder rows show a modified date; product shows "—" (not in the inventory API).
+12. Folder rows say "3 posts"; product says "3 Docs" because it counts Docs, not created posts.
+13. Archive folder drawn as "Excluded · include" on desktop and hidden on phone. Product has no folder-level exclude.
+14. Select-all drawn unchecked with 2 rows selected; product shows the indeterminate state.
+
+Deliberate matches of board inconsistencies (say if unwanted)
+- "Watch a folder" on Folders has no drop shadow, unlike "Add content" on Sources (`dsd-btn--flat`).
+- Phone header title uses `#17202a`; desktop uses `#12213a`.
+- Selection-bar "×" uses Arial, as the board's unstyled button does.
+
+## Owner decisions (2026-12-03)
+
+| Items | Decision |
+|---|---|
+| 1, 2, 3, 4, 6, 8, 9, 14 | Approved as differences (board mistakes and prototype artefacts). |
+| 7, 10 | Build: show the Drive parent path on Folders and Folder detail. |
+| 11, 12 | Build: folder modified date; "N posts" count. |
+| 13 | Build: exclude or include a whole subfolder. |
+| 5 | Match the board fully: sign-out time, last successful sync, and the catch-up sentence. |
+
+## How approvals are applied
+
+`parity/approved-differences.json` lists one rectangle per approved difference, with its item number and reason. `compare-journey-captures.mjs` still compares every pixel: a differing pixel inside a rectangle is counted as approved and drawn amber in the diff image; one outside still fails the board. Each rectangle is the measured extent of that difference, so a new difference next to it is not covered.
+
+All approved items (1, 2, 3, 4, 6, 8, 9, 14) are now in the file. Items 8 and 9 ("6 Docs") were added after the parent path landed and the boards were re-captured.
+
+## Features built for items 5, 7, 10-13
+
+| Items | What the product does now |
+|---|---|
+| 5 | Records the time Google first refuses the stored sign-in and shows it in the reconnect banner with the board's catch-up sentence. The paused summary shows "Last successful sync". |
+| 7, 10 | Stores the Drive folders above each watched folder and shows them on Folders rows and before the Folder detail trail. |
+| 11, 12 | Folder rows show the Drive modified date and "N posts" (Docs in that folder tree that have a post). |
+| 13 | A whole subfolder can be excluded and included again. Its Docs, nested folders included, show as Excluded and are not imported. |
+
+Additive REST fields: account `signedOutAt`; workspace `sourceSummary.mineLastSyncedAt`; folder record `excludedFolderIds`, `parentPath`; inventory folder `postCount`, `modifiedTime`, `excluded`; inventory Doc `hasPost`, `excludedByFolder`. `PATCH /folders/{id}` accepts `excludedFolderIds`. New user meta `_docsync_wp_google_signed_out_at`, removed on uninstall.
+
+Behaviour changes and choices to review:
+
+1. A connection whose refresh Google rejects (`invalid_grant`) now reports `reconnect_required`. Before, it stayed "connected" until a sync failed.
+2. The banner again promises "they'll catch up automatically", as decided for item 5. The UI test that forbade it was rewritten.
+3. The parent path is read from Drive when a watch is created and refreshed at most once a day after a clean scan. Existing watches get it on their next clean scan. It costs one Drive request per parent level, up to 10.
+4. Parent names in the Folder detail path open that Drive folder in a new tab.
+5. "Exclude folder" sits in the toolbar when a subfolder is open. The board draws no control on a normal folder row. "include" sits on the excluded row, as drawn.
+6. Phone hides excluded folders, as drawn, so including one again is desktop-only.
+7. Posts already created from Docs in an excluded folder keep syncing, the same as for a single excluded Doc.
+8. The watched folder itself cannot be excluded; stopping the watch does that.
+
+## Checks run
+
+- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (182 pass, 14 new for these features), `test-journey-3-ui` (17 pass), `pnpm build`: all pass.
+- 2026-12-03, host: boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
+- Not checked: a real Google account. Sign-out detection, the parent path lookup and folder exclusion were exercised against a faked Drive API and fixtures only.
+
+## Follow-up decisions (2026-12-03)
+
+| Question | Decision |
+|---|---|
+| Keep the three deliberate matches of board inconsistencies? | Keep. Dropping them would fail boards again and none affects users. |
+| Phone has no way to include an excluded folder again. | Accepted for now; desktop only. Revisit if asked for. |
+| Should excluding a folder stop sync for posts already created from it? | No change now. A single excluded Doc behaves the same; decide for Docs and folders together as a separate change. |
+
+Review before commit found one defect, fixed: a folder nested inside an excluded folder offered "include" but the click did nothing. Those rows now show plain "Excluded"; the parent is the one to include.
+
+## Unresolved questions
+
+None.

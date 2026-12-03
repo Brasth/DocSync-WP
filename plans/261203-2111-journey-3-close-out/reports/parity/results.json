@@ -1,0 +1,172 @@
+[
+  {
+    "slug": "main",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 916
+    },
+    "differingPixels": 0,
+    "approvedPixels": 1846,
+    "approvedItems": [
+      "1",
+      "2"
+    ],
+    "totalPixels": 1025920,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "folders",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 600,
+    "approvedItems": [
+      "8"
+    ],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "folder-detail",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 566,
+    "approvedItems": [
+      "9",
+      "14"
+    ],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-empty",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 0,
+    "approvedItems": [],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-loading",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 0,
+    "approvedItems": [],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-disconnected",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 611,
+    "approvedItems": [
+      "6"
+    ],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "sources-editor",
+    "status": "PASS",
+    "crop": {
+      "x": 160,
+      "y": 0,
+      "width": 1120,
+      "height": 900
+    },
+    "differingPixels": 0,
+    "approvedPixels": 1013,
+    "approvedItems": [
+      "4"
+    ],
+    "totalPixels": 1008000,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "phone-sources",
+    "status": "PASS",
+    "crop": {
+      "x": 0,
+      "y": 46,
+      "width": 390,
+      "height": 798
+    },
+    "differingPixels": 0,
+    "approvedPixels": 12278,
+    "approvedItems": [
+      "1",
+      "3"
+    ],
+    "totalPixels": 311220,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  },
+  {
+    "slug": "phone-folder",
+    "status": "PASS",
+    "crop": {
+      "x": 0,
+      "y": 46,
+      "width": 390,
+      "height": 798
+    },
+    "differingPixels": 0,
+    "approvedPixels": 623,
+    "approvedItems": [
+      "9"
+    ],
+    "totalPixels": 311220,
+    "maxChannelDelta": 0,
+    "bounds": null,
+    "bands": []
+  }
+]

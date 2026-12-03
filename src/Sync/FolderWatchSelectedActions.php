@@ -304,7 +304,8 @@ final class FolderWatchSelectedActions {
 			}
 		}
 
-		if ( array() === $unknown ) {
+		// Folder exclusions can only be resolved against the walked tree, so they always need the listing.
+		if ( array() === $unknown && array() === (array) ( $watch['excludedFolderIds'] ?? array() ) ) {
 			return $items;
 		}
 
@@ -335,6 +336,13 @@ final class FolderWatchSelectedActions {
 
 		foreach ( $unknown as $file_id ) {
 			$items[ $file_id ]['inFolder'] = isset( $in_folder[ $file_id ] );
+		}
+
+		// A Doc under an excluded folder is excluded, whatever the per-Doc lists say.
+		foreach ( FolderWatchFolderExclusions::fileIds( $watch, $listing ) as $file_id ) {
+			if ( isset( $items[ $file_id ] ) ) {
+				$items[ $file_id ]['excluded'] = true;
+			}
 		}
 
 		return $items;

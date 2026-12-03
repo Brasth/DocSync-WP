@@ -78,6 +78,11 @@
 
 .docsync-wp-daily .dsd-crumb .dsd-back {
   font-size: 12px;
+  font-weight: 400;
+}
+
+.docsync-wp-daily .dsd-props__sep {
+  color: #cfded9;
 }
 
 .docsync-wp-daily .dsd-folder-detail__title {
@@ -119,7 +124,8 @@
   background: #fff;
   border: 1px solid #cfded9;
   border-radius: 4px;
-  box-sizing: border-box;
+  /* The board's 30px is the content height; the 1px border is added to it. */
+  box-sizing: content-box;
   color: #17202a;
   cursor: pointer;
   display: inline-flex;
@@ -269,6 +275,7 @@
 }
 
 .docsync-wp-daily .dsd-folder-grid > .dsd-inv {
+  background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -367,6 +374,11 @@
   color: #0c5a51;
 }
 
+.docsync-wp-daily .dsd-tr.is-excluded,
+.docsync-wp-daily .dsd-tr.is-excluded:hover {
+  color: #8c8f94;
+}
+
 .docsync-wp-daily .dsd-tr--attention,
 .docsync-wp-daily .dsd-tr--attention .dsd-cnt {
   color: #b42318;
@@ -455,7 +467,6 @@
 
 .docsync-wp-daily .dsd-search--small svg {
   inset-inline-start: 10px;
-  left: auto;
   top: 10px;
 }
 
@@ -495,6 +506,10 @@
   font-size: 12px;
 }
 
+.docsync-wp-daily .dsd-m.dsd-tone-error {
+  color: #b42318;
+}
+
 .docsync-wp-daily .dsd-edited {
   color: #8a4b00;
   font-weight: 600;
@@ -513,6 +528,32 @@
   border-spacing: 0;
   table-layout: fixed;
   width: 100%;
+}
+
+/*
+ * Column content widths as the board renders them at 1280px. The board uses automatic
+ * layout; fixed layout with the same widths keeps long names truncating inside the card.
+ */
+.docsync-wp-daily .dsd-ex .dsd-ex__modified {
+  width: 90.546875px;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-ex__post {
+  width: 205.796875px;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-ex__sync {
+  width: 112.671875px;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-ex__actions {
+  width: 31.484375px;
+}
+
+/* Column widths on the board are content widths; cell padding is added to them. */
+.docsync-wp-daily .dsd-ex th,
+.docsync-wp-daily .dsd-ex td {
+  box-sizing: content-box;
 }
 
 .docsync-wp-daily .dsd-ex th {
@@ -635,8 +676,11 @@
   background: transparent;
   border: 0;
   color: rgba(255, 255, 255, .7);
+  font-family: Arial, sans-serif;
   font-size: 18px;
+  font-weight: 400;
   height: 30px;
+  line-height: normal;
   padding: 0;
   width: 30px;
 }
@@ -761,6 +805,7 @@
   }
 
   .docsync-wp-daily .dsd-phone-folder .dsd-folder-detail__title h1 {
+    font-weight: 700;
     font-size: 20px;
     letter-spacing: normal;
   }
@@ -852,7 +897,7 @@
     font: inherit;
     gap: 12px;
     margin: 0;
-    min-height: 56px;
+    min-height: 69px;
     padding: 6px 14px;
     text-align: start;
     width: 100%;
@@ -886,7 +931,7 @@
   .docsync-wp-daily .dsd-pi-check {
     align-items: center;
     display: inline-flex;
-    justify-content: center;
+    justify-content: flex-start;
     margin: 0;
   }
 

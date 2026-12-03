@@ -1,0 +1,57 @@
+{
+  "capturedAt": "2026-12-03T15:17:09.779Z",
+  "chrome": "Google Chrome 158.0.8127.89",
+  "os": "26.5.1",
+  "deviceScaleFactor": 1,
+  "locale": "en-US",
+  "timezone": "UTC",
+  "prefersReducedMotion": true,
+  "note": "Baseline and candidate were captured by the same Chrome process configuration in one run.",
+  "boards": [
+    {
+      "slug": "main",
+      "width": 1280,
+      "height": 916
+    },
+    {
+      "slug": "folders",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "folder-detail",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "sources-empty",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "sources-loading",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "sources-disconnected",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "sources-editor",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "slug": "phone-sources",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "slug": "phone-folder",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -157,6 +157,7 @@ final class OAuthController {
 	 * `connectionState` is classified from stored token data only: a readable
 	 * refresh token with the required scope is `connected` even after the
 	 * access token (`expiresAt`) lapses. No Google request is made.
+	 * `signedOutAt` is the UTC time Google rejected the refresh token, or empty.
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
@@ -177,6 +178,7 @@ final class OAuthController {
 					'hasDriveFileScope' => false,
 					'driveFileScope'    => GoogleOAuthService::DRIVE_FILE_SCOPE,
 					'connectionState'   => $this->connectionDirectory()->stateForUser( $user_id ),
+					'signedOutAt'       => '',
 				)
 			);
 		}
@@ -195,6 +197,7 @@ final class OAuthController {
 				'hasDriveFileScope'  => GoogleOAuthService::hasDriveFileScope( (string) $token['scope'] ),
 				'driveFileScope'     => GoogleOAuthService::DRIVE_FILE_SCOPE,
 				'connectionState'    => $this->connectionDirectory()->stateForUser( $user_id ),
+				'signedOutAt'        => $this->token_store->signedOutAt( $user_id ),
 			)
 		);
 	}

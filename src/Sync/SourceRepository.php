@@ -977,7 +977,8 @@ final class SourceRepository {
 			return null;
 		}
 
-		$edit_link = get_edit_post_link( $post_id, 'raw' );
+		$edit_link  = get_edit_post_link( $post_id, 'raw' );
+		$owner_user = get_userdata( absint( $source['sync_owner_user_id'] ) );
 
 		return array(
 			'postId'                => $post_id,
@@ -996,6 +997,7 @@ final class SourceRepository {
 			'layoutPreset'          => '' !== $source['layout_preset'] ? $source['layout_preset'] : null,
 			'lastLayoutFingerprint' => $source['last_layout_hash'],
 			'syncOwnerUserId'       => $source['sync_owner_user_id'],
+			'syncOwnerDisplayName'  => $owner_user instanceof \WP_User ? (string) $owner_user->display_name : '',
 			'exportFormat'          => $source['export_format'],
 			'elementorSync'         => $source['elementor_sync'],
 			'elementorPreset'       => '' !== $source['elementor_preset'] ? $source['elementor_preset'] : null,
@@ -1313,19 +1315,20 @@ final class SourceRepository {
 	 *
 	 * @param int           $user_id  User ID.
 	 * @param callable|null $classify Optional fn( int $post_id ): ?string display status.
-	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,mine:int,others:int,byStatus:array<string,int>}
+	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,mine:int,others:int,byStatus:array<string,int>,mineLastSyncedAt:string}
 	 */
 	public function getAccessibleSourceSummary( int $user_id, ?callable $classify = null ): array {
 		$summary = array(
-			'total'     => 0,
-			'attention' => 0,
-			'syncing'   => 0,
-			'healthy'   => 0,
-			'activated' => false,
-			'truncated' => false,
-			'mine'      => 0,
-			'others'    => 0,
-			'byStatus'  => array(),
+			'total'            => 0,
+			'attention'        => 0,
+			'syncing'          => 0,
+			'healthy'          => 0,
+			'activated'        => false,
+			'truncated'        => false,
+			'mine'             => 0,
+			'others'           => 0,
+			'byStatus'         => array(),
+			'mineLastSyncedAt' => '',
 		);
 
 		foreach ( $this->getEnabledPostTypes() as $post_type ) {
@@ -1375,6 +1378,11 @@ final class SourceRepository {
 
 					if ( absint( get_post_meta( $post_id, self::META_OWNER_USER_ID, true ) ) === $user_id ) {
 						++$summary['mine'];
+
+						// UTC MySQL datetimes sort as strings.
+						if ( strcmp( $last_synced, $summary['mineLastSyncedAt'] ) > 0 ) {
+							$summary['mineLastSyncedAt'] = $last_synced;
+						}
 					} else {
 						++$summary['others'];
 					}

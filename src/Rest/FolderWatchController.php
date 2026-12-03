@@ -452,6 +452,7 @@ final class FolderWatchController {
 				'elementorPreset',
 				'includeSubfolders',
 				'excludedFileIds',
+				'excludedFolderIds',
 			)
 		);
 

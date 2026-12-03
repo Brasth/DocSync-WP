@@ -21,6 +21,12 @@ final class TokenStore {
 	public const META_KEY = '_docsync_wp_google_token';
 
 	/**
+	 * UTC MySQL time Google first rejected the stored refresh token. Present
+	 * only while the connection needs a reconnect; cleared by the next save.
+	 */
+	public const META_SIGNED_OUT_AT = '_docsync_wp_google_signed_out_at';
+
+	/**
 	 * Encryption service.
 	 *
 	 * @var EncryptionService
@@ -126,7 +132,41 @@ final class TokenStore {
 			$record['encrypted_access_token'] = $encrypted_access_token;
 		}
 
-		return update_user_meta( $user_id, self::META_KEY, $record ) !== false;
+		$saved = update_user_meta( $user_id, self::META_KEY, $record ) !== false;
+
+		if ( $saved && array_key_exists( 'access_token', $token ) ) {
+			// A fresh access token proves Google accepts the connection again.
+			delete_user_meta( $user_id, self::META_SIGNED_OUT_AT );
+		}
+
+		return $saved;
+	}
+
+	/**
+	 * Record that Google rejected the user's refresh token.
+	 *
+	 * The first rejection is kept so later failed refreshes do not move the time.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public function markSignedOut( int $user_id ): void {
+		if ( $user_id <= 0 || '' !== $this->signedOutAt( $user_id ) ) {
+			return;
+		}
+
+		update_user_meta( $user_id, self::META_SIGNED_OUT_AT, current_time( 'mysql', true ) );
+	}
+
+	/**
+	 * When Google rejected the user's refresh token, as a UTC MySQL datetime.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string Empty when no rejection is recorded.
+	 */
+	public function signedOutAt( int $user_id ): string {
+		$value = $user_id > 0 ? get_user_meta( $user_id, self::META_SIGNED_OUT_AT, true ) : '';
+
+		return is_string( $value ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value ) ? $value : '';
 	}
 
 	/**
@@ -139,6 +179,8 @@ final class TokenStore {
 			return false;
 		}
 
+		delete_user_meta( $user_id, self::META_SIGNED_OUT_AT );
+
 		return delete_user_meta( $user_id, self::META_KEY );
 	}
 
@@ -147,6 +189,7 @@ final class TokenStore {
 	 */
 	public function deleteAll(): void {
 		delete_metadata( 'user', 0, self::META_KEY, '', true );
+		delete_metadata( 'user', 0, self::META_SIGNED_OUT_AT, '', true );
 	}
 
 	/**

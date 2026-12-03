@@ -192,7 +192,7 @@ final class WorkspaceController {
 	 * over the same rows; `capped` marks that all counts stopped at the scan cap.
 	 *
 	 * @param int $user_id User ID.
-	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,synced:int,byStatus:array<string,int>,mine:int,others:int,capped:bool}
+	 * @return array{total:int,attention:int,syncing:int,healthy:int,activated:bool,truncated:bool,synced:int,byStatus:array<string,int>,mine:int,others:int,capped:bool,mineLastSyncedAt:string}
 	 */
 	private function formatSourceSummary( int $user_id ): array {
 		$display = $this->displayStatus();
@@ -214,18 +214,20 @@ final class WorkspaceController {
 		}
 
 		return array(
-			'total'     => $summary['total'],
-			'attention' => $summary['attention'],
-			'syncing'   => $summary['syncing'],
-			'healthy'   => $summary['healthy'],
-			'activated' => $summary['activated'] || $folder['imported'] >= 1
+			'total'            => $summary['total'],
+			'attention'        => $summary['attention'],
+			'syncing'          => $summary['syncing'],
+			'healthy'          => $summary['healthy'],
+			'activated'        => $summary['activated'] || $folder['imported'] >= 1
 				|| ( null !== $this->import_provenance && $this->import_provenance->hasAccessibleSuccess( $user_id ) ),
-			'truncated' => $summary['truncated'],
-			'synced'    => $counts[ SourceDisplayStatus::SYNCED ],
-			'byStatus'  => $counts,
-			'mine'      => $summary['mine'],
-			'others'    => $summary['others'],
-			'capped'    => $summary['truncated'],
+			'truncated'        => $summary['truncated'],
+			'synced'           => $counts[ SourceDisplayStatus::SYNCED ],
+			'byStatus'         => $counts,
+			'mine'             => $summary['mine'],
+			'others'           => $summary['others'],
+			'capped'           => $summary['truncated'],
+			// Newest successful sync among the viewer's own sources; unknown once the scan is capped.
+			'mineLastSyncedAt' => $summary['truncated'] ? '' : $summary['mineLastSyncedAt'],
 		);
 	}
 

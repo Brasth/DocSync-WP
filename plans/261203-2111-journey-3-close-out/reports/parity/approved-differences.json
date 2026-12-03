@@ -1,0 +1,35 @@
+{
+  "main": [
+    { "item": "1", "reason": "Board counts the Linked doc as Synced (3); product shows 2. Summary number.", "x": 167, "y": 175, "width": 18, "height": 23 },
+    { "item": "1", "reason": "Same count: summary bar segment boundaries.", "x": 558, "y": 241, "width": 305, "height": 8 },
+    { "item": "1", "reason": "Same count: Synced filter chip number.", "x": 413, "y": 396, "width": 7, "height": 11 },
+    { "item": "2", "reason": "Row 1 action icons sit 1-2px off; the board uses a link there and buttons in other rows.", "x": 973, "y": 494, "width": 98, "height": 35 }
+  ],
+  "folders": [
+    { "item": "8", "reason": "Board omits \"includes subfolders\" on Client folder C although its own settings board ticks Subfolders; product shows it.", "x": 150, "y": 557, "width": 116, "height": 11 }
+  ],
+  "sources-editor": [
+    { "item": "4", "reason": "Board placeholder \"[Administrator]\"; product says \"an administrator\".", "x": 227, "y": 167, "width": 562, "height": 13 }
+  ],
+  "sources-disconnected": [
+    { "item": "6", "reason": "Board draws an absolute row date; product uses the relative format used everywhere else.", "x": 789, "y": 596, "width": 100, "height": 13 }
+  ],
+  "folder-detail": [
+    { "item": "9", "reason": "Board counts disagree with its own list (\"7 of 9 sync\"); product shows the fixture's counts.", "x": 160, "y": 282, "width": 45, "height": 17 },
+    { "item": "9", "reason": "Same counts: folder tree total (9 versus 12).", "x": 220, "y": 317, "width": 14, "height": 10 },
+    { "item": "9", "reason": "Same counts: path line (\"6 Docs\" versus 7).", "x": 451, "y": 286, "width": 7, "height": 11 },
+    { "item": "14", "reason": "Board draws select-all unchecked with 2 rows selected; product shows the indeterminate state.", "x": 269, "y": 331, "width": 13, "height": 13 }
+  ],
+  "phone-sources": [
+    { "item": "1", "reason": "Board counts the Linked doc as Synced (3); product shows 2. Summary number.", "x": 30, "y": 139, "width": 14, "height": 19 },
+    { "item": "1", "reason": "Same count: summary bar segment boundaries.", "x": 193, "y": 194, "width": 102, "height": 6 },
+    { "item": "3", "reason": "Board is a fixed 844px frame that squeezes the list card 3px; product page grows normally. Row 4 badge.", "x": 290, "y": 664, "width": 71, "height": 5 },
+    { "item": "3", "reason": "Same squeeze: row 4 text and chevron.", "x": 30, "y": 674, "width": 326, "height": 14 },
+    { "item": "3", "reason": "Same squeeze: row 4/5 divider.", "x": 13, "y": 704, "width": 364, "height": 2 },
+    { "item": "3", "reason": "Same squeeze: row 5 and the card's bottom edge.", "x": 1, "y": 719, "width": 388, "height": 78 }
+  ],
+  "phone-folder": [
+    { "item": "9", "reason": "Board counts disagree with its own list (\"all 9 Docs\"); product shows the fixture's counts.", "x": 113, "y": 304, "width": 52, "height": 12 },
+    { "item": "9", "reason": "Same counts: list header (\"6 Docs\" versus 7).", "x": 27, "y": 356, "width": 119, "height": 10 }
+  ]
+}

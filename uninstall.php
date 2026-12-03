@@ -23,6 +23,7 @@ delete_option( 'docsync_wp_last_cron_run_at' );
 delete_option( 'docsync_wp_sync_continuations' );
 delete_option( 'docsync_wp_next_sync_backfill_done' );
 delete_metadata( 'user', 0, '_docsync_wp_google_token', '', true );
+delete_metadata( 'user', 0, '_docsync_wp_google_signed_out_at', '', true );
 
 if ( class_exists( DocSyncWP\Cron\SyncCron::class ) ) {
 	DocSyncWP\Cron\SyncCron::unschedule();

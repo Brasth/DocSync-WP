@@ -17,7 +17,8 @@ const normalizeSourceSummary = (summary: WorkspaceSourceSummary | undefined): Wo
   byStatus: normalizeDisplayStatusCounts(summary?.byStatus),
   mine: normalizeCount(summary?.mine),
   others: normalizeCount(summary?.others),
-  capped: summary?.capped === true
+  capped: summary?.capped === true,
+  mineLastSyncedAt: typeof summary?.mineLastSyncedAt === 'string' ? summary.mineLastSyncedAt : ''
 });
 
 const normalizeFolderWatchSummary = (
@@ -46,6 +47,7 @@ const normalizeFolderWatchSummary = (
 const normalizeCronHealth = (health: WorkspaceCronHealth | undefined): WorkspaceCronHealth => ({
   wpCronDisabled: Boolean(health?.wpCronDisabled),
   lastRunAt: typeof health?.lastRunAt === 'string' ? health.lastRunAt : '',
+  nextRunAt: typeof health?.nextRunAt === 'string' ? health.nextRunAt : '',
   stalled: health?.stalled === true
 });
 

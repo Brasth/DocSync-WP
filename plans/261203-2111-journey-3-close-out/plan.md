@@ -42,7 +42,7 @@ Activity, post editor, Dashboard surfaces and the watch-folder dialog. Each has 
 | # | Phase | Effort (estimate) | Status |
 |---|-------|--------|--------|
 | 1 | [Branch and commit](./phase-01-branch-and-commit.md) | 2-3h | pending |
-| 2 | [Meet the pixel parity gate](./phase-02-parity-gate.md) | 10-16h | pending |
+| 2 | [Meet the pixel parity gate](./phase-02-parity-gate.md) | 10-16h | gate met 2026-12-03 (9 of 9 boards pass; uncommitted, awaiting review) |
 | 3 | [Folder settings drawer (3.8)](./phase-03-folder-settings-drawer.md) | 5-8h | pending |
 | 4 | [Syncing state (3.9)](./phase-04-syncing-state.md) | 6-10h | pending |
 | 5 | [Docs, review and PR](./phase-05-docs-review-pr.md) | 3-5h | pending |

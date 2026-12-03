@@ -428,6 +428,13 @@ final class GoogleOAuthService {
 		);
 
 		if ( is_wp_error( $token ) ) {
+			$data = $token->get_error_data();
+
+			// Google revoked or expired the refresh token: the connection is signed out from now.
+			if ( is_array( $data ) && 'invalid_grant' === ( $data['google_error'] ?? '' ) ) {
+				$this->token_store->markSignedOut( $user_id );
+			}
+
 			return $token;
 		}
 
@@ -570,7 +577,10 @@ final class GoogleOAuthService {
 			return new WP_Error(
 				'docsync_wp_not_connected',
 				__( 'Reconnect Google Drive so Brasth Document Sync can refresh access.', 'brasth-document-sync-for-google-docs' ),
-				array( 'status' => 401 )
+				array(
+					'status'       => 401,
+					'google_error' => 'invalid_grant',
+				)
 			);
 		}
 

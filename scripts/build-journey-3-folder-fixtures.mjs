@@ -364,9 +364,9 @@ const emptyCounts = () => {
 
 const tree = [
   { id: 'contoso', parentId: null, name: 'Contoso', depth: 0 },
-  { id: 'launch', parentId: 'contoso', name: 'Launch', depth: 1 },
-  { id: 'stories', parentId: 'contoso', name: 'Stories', depth: 1 },
-  { id: 'archive', parentId: 'contoso', name: 'Archive', depth: 1 }
+  { id: 'launch', parentId: 'contoso', name: 'Launch', depth: 1, modifiedTime: onDay(10, 6) },
+  { id: 'stories', parentId: 'contoso', name: 'Stories', depth: 1, modifiedTime: onDay(10, 3) },
+  { id: 'archive', parentId: 'contoso', name: 'Archive', depth: 1, modifiedTime: onDay(8, 12), excluded: true }
 ];
 
 const linkedPost = (postId, postStatus, name, modifiedTime) => ({
@@ -460,7 +460,10 @@ const inventoryFolders = tree.map((node) => {
     ...node,
     documentCount: direct.length,
     totalDocumentCount: total.length,
-    syncedCount: total.filter((doc) => doc.status === 'Synced').length
+    syncedCount: total.filter((doc) => doc.status === 'Synced').length,
+    postCount: total.filter((doc) => doc.postId).length,
+    modifiedTime: node.modifiedTime ?? null,
+    excluded: node.excluded === true
   };
 });
 
@@ -506,6 +509,7 @@ const watches = [
     id: 'fixture-folder-a',
     folderId: 'drive-folder-a',
     folderName: 'Client folder A',
+    parentPath: [{ id: 'clients', name: 'Clients' }, { id: 'acme', name: 'Acme' }],
     includeSubfolders: true,
     syncInterval: 'hourly',
     effectiveInterval: 'hourly',
@@ -520,6 +524,7 @@ const watches = [
     id: 'fixture-folder-b',
     folderId: 'drive-folder-b',
     folderName: 'Client folder B',
+    parentPath: [{ id: 'clients', name: 'Clients' }, { id: 'northwind', name: 'Northwind' }],
     postType: 'page',
     syncInterval: 'daily',
     effectiveInterval: 'daily',
@@ -533,6 +538,9 @@ const watches = [
     id: FIXTURE_WATCH_ID,
     folderId: 'contoso',
     folderName: 'Client folder C',
+    // The Folders board draws "Clients / Contoso" under the row; the detail boards override this.
+    parentPath: [{ id: 'clients', name: 'Clients' }, { id: 'contoso-parent', name: 'Contoso' }],
+    excludedFolderIds: ['archive'],
     includeSubfolders: true,
     syncInterval: 'site',
     effectiveInterval: 'site',
@@ -701,7 +709,8 @@ const installApi = () => {
             return {
               ...watch,
               syncInterval: 'daily',
-              effectiveInterval: 'daily'
+              effectiveInterval: 'daily',
+              parentPath: [{ id: 'clients', name: 'Clients' }]
             };
           }
           return watch;
@@ -732,7 +741,8 @@ const installApi = () => {
         return Promise.resolve({
           ...watch,
           syncInterval: 'daily',
-          effectiveInterval: 'daily'
+          effectiveInterval: 'daily',
+          parentPath: [{ id: 'clients', name: 'Clients' }]
         });
       }
       return Promise.resolve({ ...watch });
@@ -750,6 +760,32 @@ if (!rootElement) {
 }
 
 createRoot(rootElement).render(createElement(Fragment, null, createElement(FoldersApp)));
+
+// Board states that need a pointer: two selected rows on the detail board, an open row menu on the list.
+const whenReady = (selector, action, tries = 200) => {
+  const found = document.querySelector(selector);
+  if (found) {
+    action(found);
+  } else if (tries > 0) {
+    setTimeout(() => whenReady(selector, action, tries - 1), 20);
+  }
+};
+
+if (['folder-detail', 'phone-folder'].includes(globalThis.__JOURNEY3_BOARD__)) {
+  ['Select Pricing sheet', 'Select Partner contract'].forEach((label) => {
+    whenReady('input[aria-label="' + label + '"]', (input) => {
+      input.click();
+      input.blur();
+    });
+  });
+}
+
+if (globalThis.__JOURNEY3_BOARD__ === 'folders') {
+  whenReady('button[aria-label="More actions"], button[aria-haspopup="menu"]', (trigger) => {
+    trigger.click();
+    setTimeout(() => document.activeElement && document.activeElement.blur(), 50);
+  });
+}
 `;
 
 function fixturePlugin() {

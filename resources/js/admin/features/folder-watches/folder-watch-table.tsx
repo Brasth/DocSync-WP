@@ -23,6 +23,7 @@ export type FolderWatchTableHandlers = {
 const metaLine = (watch: FolderWatchRecord, currentUserId: number): string => {
   return [
     watch.ownerUserId !== currentUserId && watch.ownerDisplayName ? watch.ownerDisplayName : '',
+    (watch.parentPath ?? []).map((parent) => parent.name).join(' / '),
     watch.includeSubfolders ? __('includes subfolders', TEXT_DOMAIN) : ''
   ].filter(Boolean).join(' · ');
 };
@@ -41,24 +42,16 @@ const scheduleMeta = (watch: FolderWatchRecord): string => {
 /** Docs cell: imported, importing, and failed Docs. Watch-level counts live elsewhere. */
 const DocsCell = ({ watch }: { watch: FolderWatchRecord }): JSX.Element => {
   const failed = watch.failed.length;
-  const parts: JSX.Element[] = [];
-
   /* translators: %d: Docs imported as posts. */
-  parts.push(<Fragment key="imported">{sprintf(__('%d imported', TEXT_DOMAIN), watch.importedCount)}</Fragment>);
+  const counts: string[] = [sprintf(__('%d imported', TEXT_DOMAIN), watch.importedCount)];
 
   if (watch.pendingCount > 0) {
     /* translators: %d: Docs waiting to import. */
-    parts.push(<Fragment key="pending">{sprintf(__('%d importing', TEXT_DOMAIN), watch.pendingCount)}</Fragment>);
+    counts.push(sprintf(__('%d importing', TEXT_DOMAIN), watch.pendingCount));
   }
 
-  if (failed > 0) {
-    parts.push(
-      <a className="dsd-failed-link" href={watchDetailUrl(watch.id)} key="failed">
-        {/* translators: %d: Docs that failed to import. */}
-        {sprintf(__('%d failed', TEXT_DOMAIN), failed)}
-      </a>
-    );
-  }
+  // One text node per run: split nodes shift glyph positions against the design.
+  const lead = `${counts.join(' · ')}${failed > 0 ? ' · ' : ''}`;
 
   return (
     <Fragment>
@@ -68,7 +61,13 @@ const DocsCell = ({ watch }: { watch: FolderWatchRecord }): JSX.Element => {
         {failed > 0 ? <div className="dsd-bar__seg--error" style={{ flex: failed }} /> : null}
       </div>
       <span className="dsd-num dsd-meta">
-        {parts.map((part, index) => <Fragment key={index}>{index > 0 ? ' · ' : null}{part}</Fragment>)}
+        {lead}
+        {failed > 0 ? (
+          <a className="dsd-failed-link" href={watchDetailUrl(watch.id)}>
+            {/* translators: %d: Docs that failed to import. */}
+            {sprintf(__('%d failed', TEXT_DOMAIN), failed)}
+          </a>
+        ) : null}
       </span>
     </Fragment>
   );

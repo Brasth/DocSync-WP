@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Meet the pixel parity gate"
-status: pending
+status: in-progress
 priority: P1
 effort: "10-16h"
 dependencies: [1]

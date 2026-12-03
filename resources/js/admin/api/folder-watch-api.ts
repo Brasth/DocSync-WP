@@ -34,6 +34,7 @@ export type UpdateFolderWatchPayload = {
   elementorPreset?: string;
   includeSubfolders?: boolean;
   excludedFileIds?: string[];
+  excludedFolderIds?: string[];
 };
 
 export const listFolderDocuments = (

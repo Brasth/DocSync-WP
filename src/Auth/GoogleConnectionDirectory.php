@@ -209,7 +209,8 @@ final class GoogleConnectionDirectory {
 	 * Classify one stored connection without contacting Google.
 	 *
 	 * Expired access is still connected when a refresh token and the required
-	 * scope are readable. Unreadable token material is reconnect-required.
+	 * scope are readable. Unreadable token material is reconnect-required, and
+	 * so is a record whose refresh token Google has rejected.
 	 *
 	 * @param int $user_id User ID.
 	 */
@@ -237,7 +238,10 @@ final class GoogleConnectionDirectory {
 		$access_is_current  = $this->accessTokenIsCurrent( $record, $access );
 
 		if ( $has_required_scope && ( $has_refresh || $access_is_current ) ) {
-			return self::STATE_CONNECTED;
+			// Google has already rejected this refresh token, so the stored record no longer works.
+			$signed_out = get_user_meta( $user_id, TokenStore::META_SIGNED_OUT_AT, true );
+
+			return is_string( $signed_out ) && '' !== $signed_out ? self::STATE_RECONNECT_REQUIRED : self::STATE_CONNECTED;
 		}
 
 		if ( ! $has_required_scope && ! $has_refresh && '' === $access ) {
