@@ -79,6 +79,16 @@ final class GoogleConnectionDirectory {
 	}
 
 	/**
+	 * Local connection state of one user, without contacting Google.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string One of the STATE_* constants.
+	 */
+	public function stateForUser( int $user_id ): string {
+		return $user_id > 0 ? $this->connectionState( $user_id ) : self::STATE_NOT_CONNECTED;
+	}
+
+	/**
 	 * Eligible operators ordered by display name, then user ID.
 	 *
 	 * @return array<int,array{userId:int,displayName:string,state:string}>

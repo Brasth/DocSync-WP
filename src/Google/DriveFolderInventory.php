@@ -46,7 +46,11 @@ final class DriveFolderInventory {
 	 * @param string $folder_id           Folder ID or `root`.
 	 * @param string $drive_id            Optional shared drive ID.
 	 * @param bool   $include_subfolders  Whether to walk child folders.
-	 * @return array{documents:array<int,array<string,mixed>>,folderId:string,driveId:string,overflow:bool,includeSubfolders:bool,scannedFolderCount:int}|WP_Error
+	 * Each document also carries `parentFolderId`; `folders` lists the walked
+	 * folder nodes (`id`, `parentId`, `name`, `depth`), root first. The root name
+	 * is not known here and stays empty.
+	 *
+	 * @return array{documents:array<int,array<string,mixed>>,folderId:string,driveId:string,overflow:bool,includeSubfolders:bool,scannedFolderCount:int,folders:array<int,array{id:string,parentId:?string,name:string,depth:int}>}|WP_Error
 	 */
 	public function listDocuments(
 		int $user_id,
@@ -64,6 +68,14 @@ final class DriveFolderInventory {
 			),
 		);
 		$seen      = array( $folder_id => true );
+		$folders   = array(
+			array(
+				'id'       => $folder_id,
+				'parentId' => null,
+				'name'     => '',
+				'depth'    => 0,
+			),
+		);
 		$documents = array();
 		$overflow  = false;
 		$scanned   = 0;
@@ -83,7 +95,8 @@ final class DriveFolderInventory {
 				$queue,
 				$seen,
 				$documents,
-				$overflow
+				$overflow,
+				$folders
 			);
 
 			if ( is_wp_error( $page ) ) {
@@ -104,6 +117,7 @@ final class DriveFolderInventory {
 			'overflow'           => $overflow,
 			'includeSubfolders'  => $include_subfolders,
 			'scannedFolderCount' => $scanned,
+			'folders'            => $folders,
 		);
 	}
 
@@ -118,6 +132,7 @@ final class DriveFolderInventory {
 	 * @param array<string,bool>                           $seen               Visited folder IDs.
 	 * @param array<int,array<string,mixed>>               $documents          Collected Docs.
 	 * @param bool                                         $overflow           Whether the cap was exceeded.
+	 * @param array<int,array<string,mixed>>               $folders            Walked folder nodes.
 	 * @return true|WP_Error
 	 */
 	private function collectFolderPage(
@@ -128,7 +143,8 @@ final class DriveFolderInventory {
 		array &$queue,
 		array &$seen,
 		array &$documents,
-		bool &$overflow
+		bool &$overflow,
+		array &$folders
 	): bool|WP_Error {
 		$page_token = '';
 		$pages      = 0;
@@ -154,7 +170,8 @@ final class DriveFolderInventory {
 				$queue,
 				$seen,
 				$documents,
-				$overflow
+				$overflow,
+				$folders
 			);
 
 			$page_token = (string) $listing['nextPageToken'];
@@ -174,6 +191,7 @@ final class DriveFolderInventory {
 	 * @param array<string,bool>                           $seen               Visited folder IDs.
 	 * @param array<int,array<string,mixed>>               $documents          Collected Docs.
 	 * @param bool                                         $overflow           Whether the cap was exceeded.
+	 * @param array<int,array<string,mixed>>               $folders            Walked folder nodes.
 	 */
 	private function ingestListingItems(
 		array $items,
@@ -182,7 +200,8 @@ final class DriveFolderInventory {
 		array &$queue,
 		array &$seen,
 		array &$documents,
-		bool &$overflow
+		bool &$overflow,
+		array &$folders
 	): void {
 		$path  = (string) $current['path'];
 		$depth = absint( $current['depth'] );
@@ -201,7 +220,15 @@ final class DriveFolderInventory {
 			}
 
 			if ( 'folder' === $item_type ) {
-				$this->enqueueChildFolder( $include_subfolders, $depth, $file_id, $name, $path, $queue, $seen );
+				if ( $this->enqueueChildFolder( $include_subfolders, $depth, $file_id, $name, $path, $queue, $seen ) ) {
+					$folders[] = array(
+						'id'       => $file_id,
+						'parentId' => (string) $current['folderId'],
+						'name'     => $name,
+						'depth'    => $depth + 1,
+					);
+				}
+
 				continue;
 			}
 
@@ -214,8 +241,9 @@ final class DriveFolderInventory {
 				return;
 			}
 
-			$item['folderPath'] = $path;
-			$documents[]        = $item;
+			$item['folderPath']     = $path;
+			$item['parentFolderId'] = (string) $current['folderId'];
+			$documents[]            = $item;
 		}
 	}
 
@@ -229,6 +257,7 @@ final class DriveFolderInventory {
 	 * @param string                         $path               Parent path.
 	 * @param array<int,array<string,mixed>> $queue            Remaining folders.
 	 * @param array<string,bool>             $seen               Visited folder IDs.
+	 * @return bool Whether the folder was queued.
 	 */
 	private function enqueueChildFolder(
 		bool $include_subfolders,
@@ -238,9 +267,9 @@ final class DriveFolderInventory {
 		string $path,
 		array &$queue,
 		array &$seen
-	): void {
+	): bool {
 		if ( ! $include_subfolders || $depth >= self::MAX_DEPTH || isset( $seen[ $file_id ] ) ) {
-			return;
+			return false;
 		}
 
 		$seen[ $file_id ] = true;
@@ -249,5 +278,7 @@ final class DriveFolderInventory {
 			'path'     => '' === $path ? $name : $path . ' / ' . $name,
 			'depth'    => $depth + 1,
 		);
+
+		return true;
 	}
 }

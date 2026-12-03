@@ -60,6 +60,109 @@ final class FolderWatchReconciler {
 	}
 
 	/**
+	 * Exclude selected IDs: they join the exclusion list and leave pending and failed.
+	 *
+	 * @param array<int,string> $pending  Pending file IDs.
+	 * @param array<int,mixed>  $failed   Failed entries (`fileId`, `code`, ...).
+	 * @param array<int,string> $excluded Excluded file IDs.
+	 * @param array<int,string> $ids      Selected file IDs.
+	 * @return array{pending:array<int,string>,failed:array<int,mixed>,excluded:array<int,string>,added:array<int,string>}
+	 */
+	public function excludeSelected( array $pending, array $failed, array $excluded, array $ids ): array {
+		$excluded = $this->sanitizeIds( $excluded );
+		$current  = array_fill_keys( $excluded, true );
+		$added    = array();
+
+		foreach ( $this->sanitizeIds( $ids ) as $file_id ) {
+			if ( ! isset( $current[ $file_id ] ) ) {
+				$excluded[]          = $file_id;
+				$current[ $file_id ] = true;
+				$added[]             = $file_id;
+			}
+		}
+
+		return array(
+			'pending'  => $this->withoutIds( $this->sanitizeIds( $pending ), $added ),
+			'failed'   => $this->withoutFailed( $failed, $added ),
+			'excluded' => $excluded,
+			'added'    => $added,
+		);
+	}
+
+	/**
+	 * Re-queue selected IDs for import: they join pending and leave failed.
+	 *
+	 * IDs already pending are reported as not added, so repeating a request
+	 * changes nothing.
+	 *
+	 * @param array<int,string> $pending Pending file IDs.
+	 * @param array<int,mixed>  $failed  Failed entries.
+	 * @param array<int,string> $ids     Selected file IDs.
+	 * @return array{pending:array<int,string>,failed:array<int,mixed>,added:array<int,string>}
+	 */
+	public function requeueSelected( array $pending, array $failed, array $ids ): array {
+		$pending = $this->sanitizeIds( $pending );
+		$current = array_fill_keys( $pending, true );
+		$added   = array();
+
+		foreach ( $this->sanitizeIds( $ids ) as $file_id ) {
+			if ( ! isset( $current[ $file_id ] ) ) {
+				$pending[]           = $file_id;
+				$current[ $file_id ] = true;
+				$added[]             = $file_id;
+			}
+		}
+
+		return array(
+			'pending' => $pending,
+			'failed'  => $this->withoutFailed( $failed, $this->sanitizeIds( $ids ) ),
+			'added'   => $added,
+		);
+	}
+
+	/**
+	 * IDs from a list minus a removal list.
+	 *
+	 * @param array<int,string> $ids    IDs.
+	 * @param array<int,string> $remove IDs to remove.
+	 * @return array<int,string>
+	 */
+	private function withoutIds( array $ids, array $remove ): array {
+		$remove_set = array_fill_keys( $remove, true );
+
+		return array_values(
+			array_filter(
+				$ids,
+				static function ( string $id ) use ( $remove_set ): bool {
+					return ! isset( $remove_set[ $id ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Failed entries whose file ID is not in the removal list.
+	 *
+	 * @param array<int,mixed>  $failed Failed entries.
+	 * @param array<int,string> $remove IDs to remove.
+	 * @return array<int,mixed>
+	 */
+	private function withoutFailed( array $failed, array $remove ): array {
+		$remove_set = array_fill_keys( $remove, true );
+		$kept       = array();
+
+		foreach ( $failed as $entry ) {
+			$file_id = is_array( $entry ) && isset( $entry['fileId'] ) ? sanitize_text_field( (string) $entry['fileId'] ) : '';
+
+			if ( '' !== $file_id && ! isset( $remove_set[ $file_id ] ) ) {
+				$kept[] = $entry;
+			}
+		}
+
+		return $kept;
+	}
+
+	/**
 	 * Normalize a list of Drive file IDs.
 	 *
 	 * @param array<int,mixed> $ids Raw IDs.

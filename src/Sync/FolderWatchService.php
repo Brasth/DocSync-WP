@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace DocSyncWP\Sync;
 
 use DocSyncWP\Cron\CronHeartbeat;
+use DocSyncWP\Cron\SyncCron;
 use DocSyncWP\Google\DriveClient;
 use DocSyncWP\Google\DriveFolderInventory;
 use DocSyncWP\Rest\RestPermissions;
@@ -26,6 +27,9 @@ final class FolderWatchService {
 	public const IMPORT_HOOK  = 'docsync_wp_import_folder';
 	public const SCAN_HOOK    = 'docsync_wp_scan_folder';
 	public const IMPORT_BATCH = 5;
+
+	public const MEMBERS_KEEP   = 'keep';
+	public const MEMBERS_DETACH = 'detach';
 
 	/**
 	 * Watch repository.
@@ -157,25 +161,51 @@ final class FolderWatchService {
 	/**
 	 * Safe workspace counts for the current user.
 	 *
+	 * The first five keys keep their meaning (`attention` still groups paused and
+	 * error watches). `watches` counts watch records and `documents` counts Docs,
+	 * so the two units never mix; a paused watch is never counted as failed.
+	 *
 	 * @param int $user_id User ID.
-	 * @return array{importing:int,watching:int,attention:int,imported:int,truncated:bool}
+	 * @return array{importing:int,watching:int,attention:int,imported:int,truncated:bool,watches:array{total:int,importing:int,watching:int,paused:int,error:int},documents:array{imported:int,pending:int,failed:int,excluded:int}}
 	 */
 	public function summarizeForUser( int $user_id ): array {
 		$importing = 0;
 		$watching  = 0;
 		$attention = 0;
 		$imported  = 0;
+		$watches   = array(
+			'total'     => 0,
+			'importing' => 0,
+			'watching'  => 0,
+			'paused'    => 0,
+			'error'     => 0,
+		);
+		$documents = array(
+			'imported' => 0,
+			'pending'  => 0,
+			'failed'   => 0,
+			'excluded' => 0,
+		);
 
 		foreach ( $this->listForUser( $user_id ) as $watch ) {
 			$status    = (string) ( $watch['status'] ?? '' );
 			$imported += absint( $watch['importedCount'] ?? 0 );
 
+			++$watches['total'];
+			$documents['imported'] += absint( $watch['importedCount'] ?? 0 );
+			$documents['pending']  += absint( $watch['pendingCount'] ?? 0 );
+			$documents['failed']   += count( (array) ( $watch['failed'] ?? array() ) );
+			$documents['excluded'] += count( (array) ( $watch['excludedFileIds'] ?? array() ) );
+
 			if ( 'importing' === $status ) {
 				++$importing;
+				++$watches['importing'];
 			} elseif ( 'watching' === $status ) {
 				++$watching;
+				++$watches['watching'];
 			} else {
 				++$attention;
+				++$watches[ 'paused' === $status ? 'paused' : 'error' ];
 			}
 		}
 
@@ -185,6 +215,8 @@ final class FolderWatchService {
 			'attention' => $attention,
 			'imported'  => $imported,
 			'truncated' => false,
+			'watches'   => $watches,
+			'documents' => $documents,
 		);
 	}
 
@@ -472,6 +504,121 @@ final class FolderWatchService {
 		$this->watches->delete( (string) $watch['id'] );
 
 		return true;
+	}
+
+	/**
+	 * Stop watching and handle member posts explicitly.
+	 *
+	 * `keep` removes only each member's folder association, so its own source
+	 * link, owner, and schedule keep syncing. `detach` also unschedules the
+	 * member's queued source sync and clears its Google source metadata, so it
+	 * stops updating. Posts, media, and revisions are never deleted. Members the
+	 * caller cannot edit are left untouched and counted as skipped.
+	 *
+	 * @param string $watch_id Watch ID.
+	 * @param int    $user_id  User ID.
+	 * @param string $members  `keep` or `detach`.
+	 * @return array{deleted:bool,members:string,memberCount:int,kept:int,detached:int,skipped:int}|WP_Error
+	 */
+	public function stop( string $watch_id, int $user_id, string $members ): array|WP_Error {
+		if ( ! in_array( $members, array( self::MEMBERS_KEEP, self::MEMBERS_DETACH ), true ) ) {
+			return new WP_Error(
+				'docsync_wp_folder_members_invalid',
+				__( 'Choose whether stopped folder posts keep syncing or stop updating.', 'brasth-document-sync-for-google-docs' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$watch = $this->requireWatch( $watch_id, $user_id );
+
+		if ( is_wp_error( $watch ) ) {
+			return $watch;
+		}
+
+		$watch_id = (string) $watch['id'];
+
+		if ( ! $this->lock->acquire( $watch_id ) ) {
+			return $this->busyError();
+		}
+
+		try {
+			$this->unscheduleWatch( $watch_id );
+
+			$member_ids = $this->collectMemberPostIds( $watch_id );
+			$result     = array(
+				'deleted'     => false,
+				'members'     => $members,
+				'memberCount' => count( $member_ids ),
+				'kept'        => 0,
+				'detached'    => 0,
+				'skipped'     => 0,
+			);
+
+			foreach ( $member_ids as $post_id ) {
+				if ( ! $this->sources->userCanSyncPost( $post_id, $user_id ) ) {
+					++$result['skipped'];
+					continue;
+				}
+
+				if ( self::MEMBERS_DETACH === $members ) {
+					$this->detachMember( $post_id, $user_id );
+					++$result['detached'];
+					continue;
+				}
+
+				$this->sources->clearFolderWatchAssociation( $post_id );
+				++$result['kept'];
+			}
+
+			$result['deleted'] = $this->watches->delete( $watch_id ) || null === $this->watches->get( $watch_id );
+
+			return $result;
+		} finally {
+			$this->lock->release( $watch_id );
+		}
+	}
+
+	/**
+	 * Raw stored watch record when the user may operate it.
+	 *
+	 * @param string $watch_id Watch ID.
+	 * @param int    $user_id  User ID.
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function getRecordForUser( string $watch_id, int $user_id ): array|WP_Error {
+		return $this->requireWatch( $watch_id, $user_id );
+	}
+
+	/**
+	 * Queue an import tick for a saved watch that has pending Docs and is not paused.
+	 *
+	 * @param array<string,mixed> $watch Saved watch record.
+	 */
+	public function queueImportFor( array $watch ): void {
+		if ( array() !== (array) ( $watch['pendingFileIds'] ?? array() ) && 'paused' !== (string) ( $watch['status'] ?? '' ) ) {
+			$this->scheduleImport( (string) ( $watch['id'] ?? '' ) );
+		}
+	}
+
+	/**
+	 * Run a callback while holding the watch import lock.
+	 *
+	 * @param string   $watch_id Watch ID.
+	 * @param callable $callback Receives nothing; its return value is passed through.
+	 * @return mixed|WP_Error Busy error when an import tick holds the lock.
+	 */
+	public function withLock( string $watch_id, callable $callback ): mixed {
+		$watch_id = sanitize_key( $watch_id );
+
+		if ( ! $this->lock->acquire( $watch_id ) ) {
+			return $this->busyError();
+		}
+
+		try {
+			return $callback();
+		} finally {
+			$this->lock->release( $watch_id );
+		}
 	}
 
 	/**
@@ -991,6 +1138,59 @@ final class FolderWatchService {
 		}
 
 		return array_values( array_unique( $pending ) );
+	}
+
+	/**
+	 * Every member post ID of a watch, read before any member is changed.
+	 *
+	 * @param string $watch_id Watch ID.
+	 * @return array<int,int>
+	 */
+	private function collectMemberPostIds( string $watch_id ): array {
+		$post_ids = array();
+		$page     = 1;
+
+		do {
+			$batch    = $this->sources->listPostIdsForFolderWatch( $watch_id, $page, 100 );
+			$found    = count( $batch );
+			$post_ids = array_merge( $post_ids, $batch );
+			++$page;
+		} while ( 100 === $found );
+
+		return array_values( array_unique( array_map( 'absint', $post_ids ) ) );
+	}
+
+	/**
+	 * Stop one member post from updating while keeping its content.
+	 *
+	 * @param int $post_id Member post ID.
+	 * @param int $user_id Acting user ID.
+	 */
+	private function detachMember( int $post_id, int $user_id ): void {
+		$source = $this->sources->getSource( $post_id );
+
+		if ( null !== $source ) {
+			$owner_user_id = absint( $source['sync_owner_user_id'] ?? 0 );
+
+			foreach ( array_unique( array( $owner_user_id, $user_id ) ) as $event_user_id ) {
+				SyncCron::unscheduleSourceSync( $post_id, $event_user_id );
+			}
+
+			$this->sources->deleteSource( $post_id );
+		}
+
+		$this->sources->clearFolderWatchAssociation( $post_id );
+	}
+
+	/**
+	 * Error returned while an import tick holds the watch lock.
+	 */
+	private function busyError(): WP_Error {
+		return new WP_Error(
+			'docsync_wp_folder_watch_busy',
+			__( 'This folder is importing Google Docs right now. Try again in a moment.', 'brasth-document-sync-for-google-docs' ),
+			array( 'status' => 409 )
+		);
 	}
 
 	/**
