@@ -1,6 +1,6 @@
 # Journey 3 pixel parity results
 
-Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **2 of 9 boards pass; 7 wait on owner decisions listed below.**
+Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **9 of 9 boards pass (7 of them with owner-approved differences). The gate is met. The work is uncommitted.**
 
 ## How it was measured
 
@@ -12,19 +12,19 @@ Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Sta
 
 ## Results
 
-| Board | Slug | Differing px before | Now | Status |
-|---|---|---:|---:|---|
-| 3.1 Sources | main | 41,427 | 1,846 | needs decision |
-| 3.2 Sources empty | sources-empty | — | 0 | PASS |
-| 3.3 Sources loading | sources-loading | — | 0 | PASS |
-| 3.4 Sources disconnected | sources-disconnected | — | 6,611 | needs decision |
-| 3.5 Sources editor | sources-editor | — | 1,013 | needs decision |
-| 3.6 Folders | folders | 81,626 | 33,328 | needs decision |
-| 3.7 Folder detail | folder-detail | 221,097 | 5,330 | needs decision |
-| 7.1 Phone Sources | phone-sources | 13,248 | 12,278 | needs decision |
-| 7.2 Phone Folder | phone-folder | 78,185 | 29,155 | needs decision |
+| Board | Slug | Differing px before | Unapproved now | Approved px (items) | Status |
+|---|---|---:|---:|---|---|
+| 3.1 Sources | main | 41,427 | 0 | 1,846 (1, 2) | PASS |
+| 3.2 Sources empty | sources-empty | — | 0 | — | PASS |
+| 3.3 Sources loading | sources-loading | — | 0 | — | PASS |
+| 3.4 Sources disconnected | sources-disconnected | — | 0 | 611 (6) | PASS |
+| 3.5 Sources editor | sources-editor | — | 0 | 1,013 (4) | PASS |
+| 3.6 Folders | folders | 81,626 | 0 | 600 (8) | PASS |
+| 3.7 Folder detail | folder-detail | 221,097 | 0 | 566 (9, 14) | PASS |
+| 7.1 Phone Sources | phone-sources | 13,248 | 0 | 12,278 (1, 3) | PASS |
+| 7.2 Phone Folder | phone-folder | 78,185 | 0 | 623 (9) | PASS |
 
-"Before" is the first same-browser capture of this phase, where one was recorded.
+"Before" is the first same-browser capture of this phase, where one was recorded. "Unapproved now" is what the gate counts.
 
 ## Causes fixed
 
@@ -69,12 +69,60 @@ Deliberate matches of board inconsistencies (say if unwanted)
 - Phone header title uses `#17202a`; desktop uses `#12213a`.
 - Selection-bar "×" uses Arial, as the board's unstyled button does.
 
-## Checks run (dev container)
+## Owner decisions (2026-12-03)
 
-typecheck, eslint, `test-journey-2`, `test-journey-3` (168 pass), `test-journey-3-ui` (16 pass), `composer lint`, `pnpm build`: all pass.
+| Items | Decision |
+|---|---|
+| 1, 2, 3, 4, 6, 8, 9, 14 | Approved as differences (board mistakes and prototype artefacts). |
+| 7, 10 | Build: show the Drive parent path on Folders and Folder detail. |
+| 11, 12 | Build: folder modified date; "N posts" count. |
+| 13 | Build: exclude or include a whole subfolder. |
+| 5 | Match the board fully: sign-out time, last successful sync, and the catch-up sentence. |
+
+## How approvals are applied
+
+`parity/approved-differences.json` lists one rectangle per approved difference, with its item number and reason. `compare-journey-captures.mjs` still compares every pixel: a differing pixel inside a rectangle is counted as approved and drawn amber in the diff image; one outside still fails the board. Each rectangle is the measured extent of that difference, so a new difference next to it is not covered.
+
+All approved items (1, 2, 3, 4, 6, 8, 9, 14) are now in the file. Items 8 and 9 ("6 Docs") were added after the parent path landed and the boards were re-captured.
+
+## Features built for items 5, 7, 10-13
+
+| Items | What the product does now |
+|---|---|
+| 5 | Records the time Google first refuses the stored sign-in and shows it in the reconnect banner with the board's catch-up sentence. The paused summary shows "Last successful sync". |
+| 7, 10 | Stores the Drive folders above each watched folder and shows them on Folders rows and before the Folder detail trail. |
+| 11, 12 | Folder rows show the Drive modified date and "N posts" (Docs in that folder tree that have a post). |
+| 13 | A whole subfolder can be excluded and included again. Its Docs, nested folders included, show as Excluded and are not imported. |
+
+Additive REST fields: account `signedOutAt`; workspace `sourceSummary.mineLastSyncedAt`; folder record `excludedFolderIds`, `parentPath`; inventory folder `postCount`, `modifiedTime`, `excluded`; inventory Doc `hasPost`, `excludedByFolder`. `PATCH /folders/{id}` accepts `excludedFolderIds`. New user meta `_docsync_wp_google_signed_out_at`, removed on uninstall.
+
+Behaviour changes and choices to review:
+
+1. A connection whose refresh Google rejects (`invalid_grant`) now reports `reconnect_required`. Before, it stayed "connected" until a sync failed.
+2. The banner again promises "they'll catch up automatically", as decided for item 5. The UI test that forbade it was rewritten.
+3. The parent path is read from Drive when a watch is created and refreshed at most once a day after a clean scan. Existing watches get it on their next clean scan. It costs one Drive request per parent level, up to 10.
+4. Parent names in the Folder detail path open that Drive folder in a new tab.
+5. "Exclude folder" sits in the toolbar when a subfolder is open. The board draws no control on a normal folder row. "include" sits on the excluded row, as drawn.
+6. Phone hides excluded folders, as drawn, so including one again is desktop-only.
+7. Posts already created from Docs in an excluded folder keep syncing, the same as for a single excluded Doc.
+8. The watched folder itself cannot be excluded; stopping the watch does that.
+
+## Checks run
+
+- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (182 pass, 14 new for these features), `test-journey-3-ui` (17 pass), `pnpm build`: all pass.
+- 2026-12-03, host: boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
+- Not checked: a real Google account. Sign-out detection, the parent path lookup and folder exclusion were exercised against a faked Drive API and fixtures only.
+
+## Follow-up decisions (2026-12-03)
+
+| Question | Decision |
+|---|---|
+| Keep the three deliberate matches of board inconsistencies? | Keep. Dropping them would fail boards again and none affects users. |
+| Phone has no way to include an excluded folder again. | Accepted for now; desktop only. Revisit if asked for. |
+| Should excluding a folder stop sync for posts already created from it? | No change now. A single excluded Doc behaves the same; decide for Docs and folders together as a separate change. |
+
+Review before commit found one defect, fixed: a folder nested inside an excluded folder offered "include" but the click did nothing. Those rows now show plain "Excluded"; the parent is the one to include.
 
 ## Unresolved questions
 
-1. For items 1–14: approve as-is, or build the missing data (7, 10, 11, 13 need Drive/API work)?
-2. Should the compare script read an approved-differences file so the gate can go green once items are approved?
-3. Keep or drop the three deliberate matches above?
+None.
