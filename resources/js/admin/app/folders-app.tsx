@@ -144,6 +144,7 @@ export const FoldersApp = (): JSX.Element => {
         currentUserId={app.config.currentUserId}
         onCreateWatch={() => app.openSourceModal('folder')}
         onManage={(watch) => route.openWatch(watch.id)}
+        onSettings={(watch) => route.openWatch(watch.id, { settings: true })}
         onPause={app.onPause}
         onResume={app.onResume}
         onScan={app.onScan}

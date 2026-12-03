@@ -8,6 +8,11 @@
   "folders": [
     { "item": "8", "reason": "Board omits \"includes subfolders\" on Client folder C although its own settings board ticks Subfolders; product shows it.", "x": 150, "y": 557, "width": 116, "height": 11 }
   ],
+  "folder-settings": [
+    { "item": "17", "reason": "Board draws a placeholder page behind the drawer; product shows the real Folder detail page dimmed.", "x": 0, "y": 0, "width": 620, "height": 1100 },
+    { "item": "15", "reason": "Sections tagged Next (Organise new posts, Owner) are not built, so the Pause and Stop row sits higher.", "x": 642, "y": 665, "width": 456, "height": 327 },
+    { "item": "16", "reason": "Settings save as they change, so the footer has one Close button instead of Cancel and Save changes.", "x": 891, "y": 1050, "width": 207, "height": 38 }
+  ],
   "sources-editor": [
     { "item": "4", "reason": "Board placeholder \"[Administrator]\"; product says \"an administrator\".", "x": 227, "y": 167, "width": 562, "height": 13 }
   ],

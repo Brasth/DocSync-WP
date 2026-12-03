@@ -8,7 +8,10 @@ import { createElement } from 'react';
 import TestRenderer from 'react-test-renderer';
 
 import type { SourceDisplayStatus, SourceRecord, WorkspaceSourceSummary } from '../resources/js/admin/api';
+import type { FolderWatchRecord } from '../resources/js/admin/api/types';
 import { SOURCE_DISPLAY_STATUSES } from '../resources/js/admin/api/types';
+import type { FolderWatchEditDraft } from '../resources/js/admin/features/folder-watches/folder-watch-edit-form';
+import { FolderWatchSettingsSections } from '../resources/js/admin/features/folder-watches/folder-watch-settings-drawer';
 import { ContentKindSelect, FilterChip, SourceFilterBar, contentKindMenu } from '../resources/js/admin/features/sources/source-filter-bar';
 import { SourceScopeFilter } from '../resources/js/admin/features/sources/source-scope-filter';
 import { SourceErrorBanner, SourcesContentTable, StatusPillView } from '../resources/js/admin/features/sources/sources-content-table';
@@ -290,5 +293,85 @@ describe('SourcesEmptyCards', () => {
     });
     assert.equal(uploads, 1);
     act(() => allowed.unmount());
+  });
+});
+
+describe('FolderWatchSettingsSections', () => {
+  const settingsWatch = (overrides: Partial<FolderWatchRecord> = {}): FolderWatchRecord => ({
+    id: 'watch-1', ownerUserId: 7, folderId: 'folder-1', driveId: '', folderName: 'Contoso', webViewLink: '',
+    includeSubfolders: true, postType: 'post', postStatus: 'draft', syncInterval: 'site', layoutPreset: '',
+    elementorSync: false, elementorPreset: '', status: 'watching', pendingCount: 0, importedCount: 0, totalCount: 0,
+    overflow: false, failed: [], excludedFileIds: [], lastScanAt: '', nextScanAt: '2020-10-10T18:02:00Z', lastError: '',
+    createdAt: '2020-10-01T00:00:00Z', ...overrides
+  });
+  const settingsDraft: FolderWatchEditDraft = {
+    syncInterval: 'site', postStatus: 'draft', includeSubfolders: true, layoutPreset: '', elementorSync: false, elementorPreset: ''
+  };
+  const mountSections = (overrides: Record<string, unknown> = {}) => {
+    const calls = { drafts: [] as FolderWatchEditDraft[], pause: 0, resume: 0, stop: 0 };
+    const renderer = mount(createElement(FolderWatchSettingsSections, {
+      busy: false, draft: settingsDraft, postTypeLabel: 'Post', readOnly: false, watch: settingsWatch(),
+      onDraftChange: (draft: FolderWatchEditDraft) => { calls.drafts.push(draft); },
+      onPause: () => { calls.pause += 1; }, onResume: () => { calls.resume += 1; }, onStopRequest: () => { calls.stop += 1; },
+      ...overrides
+    }));
+
+    return { renderer, calls };
+  };
+
+  it('owner edits save one change at a time and the post type is fixed text', () => {
+    const { renderer, calls } = mountSections();
+    const body = JSON.stringify(renderer.toJSON());
+    assert.match(body, /Posts/);
+    assert.match(body, /fixed for this folder\. Watch it again to make Pages\./);
+    assert.match(body, /up to 3 levels/);
+    assert.match(body, /Next check [^.]*\d+:02/);
+    // Elementor is not available on this site, so there is no output choice to make.
+    assert.equal(renderer.root.findAll((node) => node.props.role === 'radio').length, 0);
+
+    const publish = renderer.root.find((node) => node.type === 'input' && node.props.value === 'publish');
+    act(() => publish.props.onChange());
+    const subfolders = renderer.root.find((node) => node.type === 'input' && node.props.type === 'checkbox');
+    act(() => subfolders.props.onChange({ currentTarget: { checked: false } }));
+    const schedule = renderer.root.find((node) => node.type === 'select' && node.props['aria-label'] === 'Folder schedule');
+    act(() => schedule.props.onChange({ currentTarget: { value: 'weekly' } }));
+    assert.deepEqual(calls.drafts.map((draft) => [draft.postStatus, draft.includeSubfolders, draft.syncInterval]), [
+      ['publish', true, 'site'],
+      ['draft', false, 'site'],
+      ['draft', true, 'weekly']
+    ]);
+
+    const buttons = renderer.root.findAll((node) => node.type === 'button');
+    assert.equal(buttons.length, 2);
+    assert.match(body, /Pause scanning/);
+    assert.match(body, /Stop watching/);
+    act(() => buttons[0].props.onClick());
+    act(() => buttons[1].props.onClick());
+    assert.deepEqual([calls.pause, calls.resume, calls.stop], [1, 0, 1]);
+    act(() => renderer.unmount());
+  });
+
+  it('a paused watch offers Resume and names no next check', () => {
+    const { renderer, calls } = mountSections({ watch: settingsWatch({ status: 'paused' }) });
+    const body = JSON.stringify(renderer.toJSON());
+    assert.match(body, /Resume scanning/);
+    assert.equal(/Next check|Pause scanning/.test(body), false);
+    act(() => renderer.root.findAll((node) => node.type === 'button')[0].props.onClick());
+    assert.deepEqual([calls.pause, calls.resume], [0, 1]);
+    act(() => renderer.unmount());
+  });
+
+  it('read-only shows the owner note, locks every control and offers no pause or stop', () => {
+    const { renderer, calls } = mountSections({ readOnly: true, watch: settingsWatch({ postType: 'page' }) });
+    const body = JSON.stringify(renderer.toJSON());
+    assert.match(body, /Only the owner can change this folder/);
+    assert.match(body, /Watch it again to make Posts\./);
+    assert.equal(renderer.root.findAll((node) => node.type === 'button').length, 0);
+    const controls = renderer.root.findAll((node) => node.type === 'input' || node.type === 'select');
+    assert.equal(controls.length, 5);
+    assert.equal(controls.every((control) => control.props.disabled === true), true);
+    act(() => renderer.root.find((node) => node.type === 'input' && node.props.value === 'publish').props.onChange());
+    assert.equal(calls.drafts.length, 0);
+    act(() => renderer.unmount());
   });
 });

@@ -7,3 +7,4 @@
 @import "./shared/responsive.css";
 @import "./components/journey-sources.css";
 @import "./components/journey-folders.css";
+@import "./components/journey-folder-settings-drawer.css";

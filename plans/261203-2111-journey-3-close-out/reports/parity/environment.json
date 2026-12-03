@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-03T15:17:09.779Z",
+  "capturedAt": "2026-12-03T15:30:09.389Z",
   "chrome": "Google Chrome 158.0.8127.89",
   "os": "26.5.1",
   "deviceScaleFactor": 1,
@@ -22,6 +22,11 @@
       "slug": "folder-detail",
       "width": 1280,
       "height": 900
+    },
+    {
+      "slug": "folder-settings",
+      "width": 1280,
+      "height": 1100
     },
     {
       "slug": "sources-empty",

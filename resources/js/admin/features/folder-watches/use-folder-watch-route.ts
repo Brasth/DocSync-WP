@@ -17,9 +17,17 @@ export const useFolderWatchRoute = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const openWatch = (id: string) => {
+  /** `settings` also asks the detail page to open its settings drawer. */
+  const openWatch = (id: string, options: { settings?: boolean } = {}) => {
     const url = new URL(window.location.href);
     url.searchParams.set('watch', id);
+
+    if (options.settings) {
+      url.searchParams.set('settings', '1');
+    } else {
+      url.searchParams.delete('settings');
+    }
+
     window.history.pushState({}, '', url.toString());
     setWatchId(id);
   };
@@ -27,6 +35,7 @@ export const useFolderWatchRoute = () => {
   const closeWatch = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete('watch');
+    url.searchParams.delete('settings');
     window.history.pushState({}, '', url.toString());
     setWatchId('');
   };

@@ -1,6 +1,6 @@
 # Journey 3 pixel parity results
 
-Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **9 of 9 boards pass (7 of them with owner-approved differences). The gate is met. The work is uncommitted.**
+Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Status: **10 of 10 boards pass (8 of them with owner-approved differences). The gate is met for boards 3.1-3.8, 7.1 and 7.2; board 3.9 is not built yet.**
 
 ## How it was measured
 
@@ -21,6 +21,7 @@ Date: 2026-12-03. Gate: zero differing pixels, or owner-approved difference. Sta
 | 3.5 Sources editor | sources-editor | — | 0 | 1,013 (4) | PASS |
 | 3.6 Folders | folders | 81,626 | 0 | 600 (8) | PASS |
 | 3.7 Folder detail | folder-detail | 221,097 | 0 | 566 (9, 14) | PASS |
+| 3.8 Folder settings | folder-settings | 260,614 | 0 | 249,680 (15, 16, 17) | PASS |
 | 7.1 Phone Sources | phone-sources | 13,248 | 0 | 12,278 (1, 3) | PASS |
 | 7.2 Phone Folder | phone-folder | 78,185 | 0 | 623 (9) | PASS |
 
@@ -107,11 +108,25 @@ Behaviour changes and choices to review:
 7. Posts already created from Docs in an excluded folder keep syncing, the same as for a single excluded Doc.
 8. The watched folder itself cannot be excluded; stopping the watch does that.
 
+## Board 3.8 Folder settings (added 2026-12-03)
+
+The drawer is pixel-identical to the board everywhere outside three approved differences:
+
+| Item | Difference | Decision |
+|---|---|---|
+| 15 | Sections tagged Next (Organise new posts, Owner) are not built, so the Pause and Stop row sits higher. | Decided in the close-out plan. |
+| 16 | One Close button instead of Cancel and Save changes; settings save as they change. | Decided in the close-out plan. |
+| 17 | The board draws a placeholder page behind the drawer; the product shows the real Folder detail page dimmed. This is the whole area left of the drawer. | Approved by the owner, 2026-12-03. |
+
+The board source is not in the design-baseline archive. It was read from the design canvas (version `1796306942-08ab`) into `design-baseline/folder-settings/`, which is git-ignored like the other boards, and loads the runtime files from `design-baseline/folder-detail/`.
+
+One cause worth keeping: a second viewport-fixed layer changed the anti-aliasing of the native radio button by one level on four pixels. The panel is therefore positioned inside the fixed overlay instead of being fixed itself.
+
 ## Checks run
 
-- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (182 pass, 14 new for these features), `test-journey-3-ui` (17 pass), `pnpm build`: all pass.
-- 2026-12-03, host: boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
-- Not checked: a real Google account. Sign-out detection, the parent path lookup and folder exclusion were exercised against a faked Drive API and fixtures only.
+- 2026-12-03, dev container: fixtures rebuilt; typecheck, `pnpm lint`, `composer lint`, `test-journey-2` (235 checks), `test-journey-3` (182 pass), `test-journey-3-ui` (20 pass, 3 new for the drawer), `pnpm build`: all pass.
+- 2026-12-03, host: all ten boards re-captured, then `node scripts/compare-journey-captures.mjs` gives the table above and exits 0.
+- Not checked: a real Google account, and the drawer inside a real WordPress admin page.
 
 ## Follow-up decisions (2026-12-03)
 

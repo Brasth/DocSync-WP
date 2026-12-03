@@ -11,6 +11,7 @@ import { FolderWatchInventoryPanel } from './folder-watch-inventory-panel';
 import { foldersScreenUrl, intervalLabel, watchCreatesLabel } from './folder-watch-labels';
 import { folderWatchMenuItems } from './folder-watch-row-actions';
 import { FolderWatchSelectionBar } from './folder-watch-selection-bar';
+import { FolderWatchSettingsDrawer } from './folder-watch-settings-drawer';
 import { FolderWatchStopDialog } from './folder-watch-stop-dialog';
 import { buildUpdatePayload, draftFromWatch } from './folder-watch-update-helpers';
 import { useFolderWatchInventory, type FolderWatchInventoryState } from './use-folder-watch-inventory';
@@ -47,6 +48,7 @@ export type FolderWatchDetailViewProps = {
   readOnly: boolean;
   /** Phone frame sibling outside the scroll child; desktop keeps the card-bottom bar. */
   selectionBar?: ReactNode;
+  /** Whether the settings drawer is open; the phone Settings button reflects it. */
   settingsOpen: boolean;
   watch: FolderWatchRecord;
   onBack: () => void;
@@ -222,7 +224,7 @@ export const FolderWatchDetailView = ({
                 <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onScan} type="button">{__('Scan now', TEXT_DOMAIN)}</button>
               )
             ) : null}
-            <button aria-expanded={settingsOpen} className="dsd-btn" disabled={busy} onClick={onToggleSettings} type="button">{__('Settings', TEXT_DOMAIN)}</button>
+            <button aria-expanded={settingsOpen} aria-haspopup="dialog" className="dsd-btn" disabled={busy} onClick={onToggleSettings} type="button">{__('Settings', TEXT_DOMAIN)}</button>
             {menuItems.length > 0 ? (
               <RowMenu
                 disabled={busy && !readOnly}
@@ -237,7 +239,6 @@ export const FolderWatchDetailView = ({
               />
             ) : null}
           </div>
-          {settingsOpen ? form : null}
           {notice}
           {inventoryPanel}
         </div>
@@ -296,6 +297,19 @@ export const FolderWatchDetailView = ({
   );
 };
 
+/** `&settings=1` on the Folders address opens the drawer with the page. */
+const settingsRequested = (): boolean => new URLSearchParams(window.location.search).get('settings') === '1';
+
+/** Closing the drawer drops the flag, so reloading the page keeps it closed. */
+const clearSettingsRequest = (): void => {
+  const url = new URL(window.location.href);
+
+  if (url.searchParams.has('settings')) {
+    url.searchParams.delete('settings');
+    window.history.replaceState(window.history.state, '', url.toString());
+  }
+};
+
 type PageProps = {
   busy: boolean;
   currentUserId: number;
@@ -325,7 +339,9 @@ export const FolderWatchDetailPage = ({
 }: PageProps): JSX.Element => {
   const inventory = useFolderWatchInventory(watch);
   const [draft, setDraft] = useState<FolderWatchEditDraft>(() => draftFromWatch(watch));
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(settingsRequested);
+  const [saveError, setSaveError] = useState('');
+  const mounted = useRef(false);
   const [stopTarget, setStopTarget] = useState<FolderWatchRecord | null>(null);
   const requestedDraft = useRef<FolderWatchEditDraft | null>(null);
   const ownedByOther = typeof watch.ownerUserId === 'number' && watch.ownerUserId !== currentUserId;
@@ -333,8 +349,14 @@ export const FolderWatchDetailPage = ({
   const attentionCount = inventory.overview.byStatus ? inventory.overview.byStatus.Error : watch.failed.length;
 
   useEffect(() => {
+    // The first render keeps a drawer opened by the page address; a different watch starts closed.
+    if (mounted.current) {
+      setSettingsOpen(false);
+    }
+
+    mounted.current = true;
     setDraft(draftFromWatch(watch));
-    setSettingsOpen(false);
+    setSaveError('');
     setStopTarget(null);
   }, [watch.id]);
 
@@ -352,11 +374,18 @@ export const FolderWatchDetailPage = ({
     }
 
     requestedDraft.current = next;
+    setSaveError('');
     void onSave(watch.id, payload).then((updated) => {
       if (requestedDraft.current === next) {
         setDraft(draftFromWatch(updated));
       }
-    }).catch(() => undefined);
+    }).catch((caught: unknown) => {
+      // Nothing was saved, so show the stored value again instead of the rejected one.
+      if (requestedDraft.current === next) {
+        setDraft(draftFromWatch(watch));
+        setSaveError(caught instanceof Error && caught.message ? caught.message : __('Action failed.', TEXT_DOMAIN));
+      }
+    });
   };
 
   const includeDocument = (fileId: string) => {
@@ -471,6 +500,32 @@ export const FolderWatchDetailPage = ({
         readOnly={readOnly}
         selectionBar={selectionBar}
         settingsOpen={settingsOpen}
+        watch={watch}
+      />
+      <FolderWatchSettingsDrawer
+        busy={busy}
+        draft={draft}
+        onDraftChange={commitDraft}
+        onOpenChange={(open) => {
+          setSettingsOpen(open);
+
+          if (!open) {
+            setSaveError('');
+            clearSettingsRequest();
+          }
+        }}
+        onPause={pause}
+        onResume={resume}
+        onStopRequest={() => {
+          // The stop confirmation replaces the drawer rather than stacking on it.
+          setSettingsOpen(false);
+          clearSettingsRequest();
+          requestStop();
+        }}
+        open={settingsOpen}
+        postTypeLabel={postTypeLabel}
+        readOnly={readOnly}
+        saveError={saveError}
         watch={watch}
       />
       <FolderWatchStopDialog
