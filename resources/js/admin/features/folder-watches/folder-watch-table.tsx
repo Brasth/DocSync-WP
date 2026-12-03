@@ -1,150 +1,167 @@
-import { createElement, useState } from '@wordpress/element';
+import { Fragment, createElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import type { FolderWatchRecord } from '../../api';
-import { AdminButton } from '../../shared/ui/admin-button';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
-import { EmptyState } from '../../shared/ui/empty-state';
-import { StatusPill } from '../../shared/ui/status-pill';
-import { formatScanTiming } from './folder-watch-format-time';
+import { ChevronRightIcon } from '../sources/source-row-menu';
+import { formatBoardTime } from './folder-watch-format-time';
 import { FolderWatchRowActions } from './folder-watch-row-actions';
-import { watchScheduleLabel, watchStatusLabel } from './folder-watch-labels';
+import { intervalLabel, watchCreatesLabel, watchDetailUrl, watchPill } from './folder-watch-labels';
 
-type Props = {
+const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
+
+export type FolderWatchTableHandlers = {
   busy: boolean;
-  watches: FolderWatchRecord[];
-  onCreateWatch: () => void;
-  onEdit: (watch: FolderWatchRecord) => void;
-  onPause: (watchId: string) => Promise<void>;
-  onRemove: (watchId: string) => Promise<void>;
-  onResume: (watchId: string) => Promise<void>;
-  onScan: (watchId: string) => Promise<void>;
+  postTypeLabels: Record<string, string>;
+  currentUserId: number;
+  onManage: (watch: FolderWatchRecord) => void;
+  onPause: (watchId: string) => void;
+  onResume: (watchId: string) => void;
+  onScan: (watchId: string) => void;
+  onStop: (watch: FolderWatchRecord) => void;
 };
 
-const docsSummary = (watch: FolderWatchRecord): string => {
-  return sprintf(
-    /* translators: 1: imported count, 2: pending count, 3: failed count. */
-    __('%1$d imported · %2$d pending · %3$d failed', 'brasth-document-sync-for-google-docs'),
-    watch.importedCount,
-    watch.pendingCount,
-    watch.failed.length
-  );
+const metaLine = (watch: FolderWatchRecord, currentUserId: number): string => {
+  return [
+    watch.ownerUserId !== currentUserId && watch.ownerDisplayName ? watch.ownerDisplayName : '',
+    watch.includeSubfolders ? __('includes subfolders', TEXT_DOMAIN) : ''
+  ].filter(Boolean).join(' · ');
 };
 
-export const FolderWatchTable = ({
-  busy,
-  watches,
-  onCreateWatch,
-  onEdit,
-  onPause,
-  onRemove,
-  onResume,
-  onScan
-}: Props): JSX.Element => {
-  const [removeId, setRemoveId] = useState('');
+const scheduleMeta = (watch: FolderWatchRecord): string => {
+  if (watch.status === 'paused') {
+    return __('paused', TEXT_DOMAIN);
+  }
 
-  if (watches.length === 0) {
-    return (
-      <EmptyState
-        action={(
-          <AdminButton disabled={busy} onClick={onCreateWatch} variant="primary">
-            {__('Watch a client folder', 'brasth-document-sync-for-google-docs')}
-          </AdminButton>
-        )}
-        className="docsync-wp-table-empty-state"
-        description={__('Watch a Drive folder to inventory Docs and create drafts automatically.', 'brasth-document-sync-for-google-docs')}
-        title={__('No folder watches yet', 'brasth-document-sync-for-google-docs')}
-        variant="folders"
-      />
+  const next = formatBoardTime(watch.nextScanAt);
+
+  /* translators: %s: time of the next folder scan. */
+  return next ? sprintf(__('next %s', TEXT_DOMAIN), next) : '';
+};
+
+/** Docs cell: imported, importing, and failed Docs. Watch-level counts live elsewhere. */
+const DocsCell = ({ watch }: { watch: FolderWatchRecord }): JSX.Element => {
+  const failed = watch.failed.length;
+  const parts: JSX.Element[] = [];
+
+  /* translators: %d: Docs imported as posts. */
+  parts.push(<Fragment key="imported">{sprintf(__('%d imported', TEXT_DOMAIN), watch.importedCount)}</Fragment>);
+
+  if (watch.pendingCount > 0) {
+    /* translators: %d: Docs waiting to import. */
+    parts.push(<Fragment key="pending">{sprintf(__('%d importing', TEXT_DOMAIN), watch.pendingCount)}</Fragment>);
+  }
+
+  if (failed > 0) {
+    parts.push(
+      <a className="dsd-failed-link" href={watchDetailUrl(watch.id)} key="failed">
+        {/* translators: %d: Docs that failed to import. */}
+        {sprintf(__('%d failed', TEXT_DOMAIN), failed)}
+      </a>
     );
   }
 
   return (
-    <section className="docsync-wp-card docsync-wp-card--wide">
-      <div className="docsync-wp-table-scroll docsync-wp-folder-watch-table-wrap">
-        <table className="docsync-wp-data-table docsync-wp-folder-watch-table">
-          <thead>
-            <tr>
-              <th className="docsync-wp-folder-watch-table__folder-col">{__('Folder', 'brasth-document-sync-for-google-docs')}</th>
-              <th>{__('Schedule', 'brasth-document-sync-for-google-docs')}</th>
-              <th>{__('Sync', 'brasth-document-sync-for-google-docs')}</th>
-              <th>{__('Docs', 'brasth-document-sync-for-google-docs')}</th>
-              <th>{__('Status', 'brasth-document-sync-for-google-docs')}</th>
-              <th className="docsync-wp-folder-watch-table__actions-col">{__('Actions', 'brasth-document-sync-for-google-docs')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {watches.map((watch) => {
-              const scanTiming = formatScanTiming(watch.lastScanAt, watch.nextScanAt);
-
-              return (
-                <tr key={watch.id}>
-                  <td className="docsync-wp-folder-watch-table__folder-col">
-                    <div className="docsync-wp-source-target">
-                      {watch.webViewLink ? (
-                        <a className="docsync-wp-source-target__title" href={watch.webViewLink} rel="noreferrer" target="_blank">
-                          {watch.folderName}
-                        </a>
-                      ) : (
-                        <strong>{watch.folderName}</strong>
-                      )}
-                      <div className="docsync-wp-source-target__meta">
-                        {watch.ownerDisplayName ? (
-                          <span>{watch.ownerDisplayName}</span>
-                        ) : null}
-                        <span className="docsync-wp-row-tag">{watch.postType}</span>
-                        <span className="docsync-wp-row-tag">{watch.postStatus}</span>
-                        {watch.includeSubfolders ? (
-                          <span className="docsync-wp-row-tag">{__('Subfolders', 'brasth-document-sync-for-google-docs')}</span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </td>
-                  <td>{watchScheduleLabel(watch)}</td>
-                  <td>
-                    <span className="docsync-wp-tabular docsync-wp-folder-watch-table__sync" title={scanTiming.title}>
-                      {scanTiming.label}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="docsync-wp-tabular">{docsSummary(watch)}</span>
-                  </td>
-                  <td><StatusPill status={watchStatusLabel(watch.status)} /></td>
-                  <td className="docsync-wp-folder-watch-table__actions-col">
-                    <FolderWatchRowActions
-                      busy={busy}
-                      onEdit={() => onEdit(watch)}
-                      onPause={() => void onPause(watch.id)}
-                      onRemove={() => setRemoveId(watch.id)}
-                      onResume={() => void onResume(watch.id)}
-                      onScan={() => void onScan(watch.id)}
-                      paused={watch.status === 'paused'}
-                      watchId={watch.id}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <Fragment>
+      <div aria-hidden="true" className="dsd-bar dsd-bar--folder">
+        {watch.importedCount > 0 ? <div className="dsd-bar__seg--synced" style={{ flex: watch.importedCount }} /> : null}
+        {watch.pendingCount > 0 ? <div className="dsd-bar__seg--syncing" style={{ flex: watch.pendingCount }} /> : null}
+        {failed > 0 ? <div className="dsd-bar__seg--error" style={{ flex: failed }} /> : null}
       </div>
-      <ConfirmDialog
-        busy={busy}
-        confirmLabel={__('Remove watch', 'brasth-document-sync-for-google-docs')}
-        description={__('This stops watching the Drive folder. Synced drafts and posts stay in WordPress.', 'brasth-document-sync-for-google-docs')}
-        open={removeId !== ''}
-        title={__('Stop watching this folder?', 'brasth-document-sync-for-google-docs')}
-        onConfirm={() => {
-          const watchId = removeId;
-          setRemoveId('');
-          void onRemove(watchId);
-        }}
-        onOpenChange={(open) => {
-          if (!open) {
-            setRemoveId('');
-          }
-        }}
-      />
-    </section>
+      <span className="dsd-num dsd-meta">
+        {parts.map((part, index) => <Fragment key={index}>{index > 0 ? ' · ' : null}{part}</Fragment>)}
+      </span>
+    </Fragment>
   );
 };
+
+const WatchPill = ({ watch }: { watch: FolderWatchRecord }): JSX.Element => {
+  const pill = watchPill(watch.status);
+
+  return <span className={`dsd-pill ${pill.modifier}`}><span className="dsd-dot" />{pill.label}</span>;
+};
+
+export const FolderWatchTable = ({ watches, ...handlers }: FolderWatchTableHandlers & { watches: FolderWatchRecord[] }): JSX.Element => (
+  <table className="dsd-tbl">
+    <thead>
+      <tr>
+        <th style={{ width: '32%' }}>{__('Folder', TEXT_DOMAIN)}</th>
+        <th>{__('Creates', TEXT_DOMAIN)}</th>
+        <th>{__('Schedule', TEXT_DOMAIN)}</th>
+        <th style={{ width: '190px' }}>{__('Docs', TEXT_DOMAIN)}</th>
+        <th style={{ width: '130px' }}>{__('Status', TEXT_DOMAIN)}</th>
+        <th style={{ width: '90px' }}><span className="screen-reader-text">{__('Actions', TEXT_DOMAIN)}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {watches.map((watch) => {
+        const meta = metaLine(watch, handlers.currentUserId);
+        const schedule = scheduleMeta(watch);
+
+        return (
+          <tr key={watch.id}>
+            <td className={watch.status === 'error' ? 'is-error-rail' : undefined}>
+              <a
+                className="dsd-row-title"
+                href={watchDetailUrl(watch.id)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  handlers.onManage(watch);
+                }}
+              >
+                {watch.folderName}
+              </a>
+              {meta ? <div className="dsd-row-meta">{meta}</div> : null}
+            </td>
+            <td>{watchCreatesLabel(watch.postType, watch.postStatus, handlers.postTypeLabels[watch.postType])}</td>
+            <td>
+              {intervalLabel(watch.effectiveInterval || watch.syncInterval)}
+              {schedule ? <div className="dsd-num dsd-meta">{schedule}</div> : null}
+            </td>
+            <td><DocsCell watch={watch} /></td>
+            <td><WatchPill watch={watch} /></td>
+            <td className="dsd-cell-actions">
+              <FolderWatchRowActions
+                busy={handlers.busy}
+                onManage={() => handlers.onManage(watch)}
+                onPause={() => handlers.onPause(watch.id)}
+                onResume={() => handlers.onResume(watch.id)}
+                onScan={() => handlers.onScan(watch.id)}
+                onStop={() => handlers.onStop(watch)}
+                watch={watch}
+              />
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+);
+
+/** Phone: each watch is one row link to its detail, matching the Sources phone rows. */
+export const FolderWatchPhoneList = ({ watches, ...handlers }: FolderWatchTableHandlers & { watches: FolderWatchRecord[] }): JSX.Element => (
+  <section className="dsd-card dsd-phone-list">
+    {watches.map((watch) => (
+      <a
+        className={watch.status === 'error' ? 'dsd-phone-row is-error-rail' : 'dsd-phone-row'}
+        href={watchDetailUrl(watch.id)}
+        key={watch.id}
+        onClick={(event) => {
+          event.preventDefault();
+          handlers.onManage(watch);
+        }}
+      >
+        <span className="dsd-phone-row__main">
+          <strong className="dsd-phone-row__title">{watch.folderName}</strong>
+          <span className="dsd-meta">
+            {[
+              watchCreatesLabel(watch.postType, watch.postStatus, handlers.postTypeLabels[watch.postType]),
+              /* translators: %d: Docs imported as posts. */
+              sprintf(__('%d imported', TEXT_DOMAIN), watch.importedCount)
+            ].join(' · ')}
+          </span>
+        </span>
+        <span className="dsd-phone-row__side"><WatchPill watch={watch} /><ChevronRightIcon /></span>
+      </a>
+    ))}
+  </section>
+);

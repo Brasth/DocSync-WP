@@ -1,125 +1,149 @@
-import { createElement, useMemo, useState } from '@wordpress/element';
+import { Fragment, createElement, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import type { FolderWatchRecord, WorkspaceResponse } from '../../api';
-import { AdminButton } from '../../shared/ui/admin-button';
+import type { FolderStopMembers, FolderWatchRecord, WorkspaceResponse } from '../../api';
 import { CronHealthBanner } from '../../shared/ui/cron-health-banner';
-import { FolderWatchTable } from './folder-watch-table';
+import { FilterChip, SourceSearch } from '../sources/source-filter-bar';
+import { formatCount } from '../sources/source-status';
+import { FolderWatchStopDialog } from './folder-watch-stop-dialog';
+import { FolderWatchPhoneList, FolderWatchTable } from './folder-watch-table';
+
+const TEXT_DOMAIN = 'brasth-document-sync-for-google-docs';
+
+type StatusChip = 'all' | 'importing' | 'error' | 'paused';
 
 type Props = {
   busy: boolean;
+  phone: boolean;
   watches: FolderWatchRecord[];
   workspace: WorkspaceResponse;
+  currentUserId: number;
   onCreateWatch: () => void;
-  onEdit: (watch: FolderWatchRecord) => void;
+  onManage: (watch: FolderWatchRecord) => void;
   onPause: (watchId: string) => Promise<void>;
-  onRemove: (watchId: string) => Promise<void>;
   onResume: (watchId: string) => Promise<void>;
   onScan: (watchId: string) => Promise<void>;
+  onStop: (watch: FolderWatchRecord, members: FolderStopMembers) => Promise<void>;
 };
 
-const statusOptions = [
-  { value: '', label: __('All statuses', 'brasth-document-sync-for-google-docs') },
-  { value: 'watching', label: __('Synced', 'brasth-document-sync-for-google-docs') },
-  { value: 'importing', label: __('Syncing', 'brasth-document-sync-for-google-docs') },
-  { value: 'error', label: __('Error', 'brasth-document-sync-for-google-docs') },
-  { value: 'paused', label: __('Paused', 'brasth-document-sync-for-google-docs') }
-];
-
+/**
+ * Folders board: watch counts (folders) and Doc counts (documents) are separate units,
+ * and a paused watch is shown as Paused, never as failed.
+ */
 export const FolderWatchesView = ({
   busy,
+  phone,
   watches,
   workspace,
+  currentUserId,
   onCreateWatch,
-  onEdit,
+  onManage,
   onPause,
-  onRemove,
   onResume,
-  onScan
+  onScan,
+  onStop
 }: Props): JSX.Element => {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const watching = watches.filter((watch) => watch.status === 'watching').length;
-  const attention = watches.filter((watch) => watch.status === 'error' || watch.status === 'paused').length;
+  const [chip, setChip] = useState<StatusChip>('all');
+  const [stopWatch, setStopWatch] = useState<FolderWatchRecord | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const summary = workspace.folderWatches;
+  const capped = Boolean(summary?.truncated);
+  const watchTotal = summary ? summary.watches.total : watches.length;
+  const postTypeLabels = useMemo(() => Object.fromEntries(workspace.availablePostTypes.map((item) => [item.name, item.label])), [workspace]);
+  const countFor = (status: StatusChip): number => status === 'all' ? watches.length : watches.filter((watch) => watch.status === status).length;
+  const allDrafts = watches.every((watch) => watch.postStatus !== 'publish');
 
-  const filteredWatches = useMemo(() => {
+  const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
 
     return watches.filter((watch) => {
-      if (statusFilter && watch.status !== statusFilter) {
+      if (chip !== 'all' && watch.status !== chip) {
         return false;
       }
 
-      if (!needle) {
-        return true;
-      }
-
-      return watch.folderName.toLowerCase().includes(needle)
+      return !needle
+        || watch.folderName.toLowerCase().includes(needle)
         || (watch.ownerDisplayName || '').toLowerCase().includes(needle);
     });
-  }, [search, statusFilter, watches]);
+  }, [chip, search, watches]);
+
+  const handlers = {
+    busy,
+    postTypeLabels,
+    currentUserId,
+    onManage,
+    onPause: (watchId: string) => void onPause(watchId),
+    onResume: (watchId: string) => void onResume(watchId),
+    onScan: (watchId: string) => void onScan(watchId),
+    onStop: setStopWatch
+  };
+
+  const chips = (
+    <Fragment>
+      <FilterChip count={String(countFor('all'))} label={__('All', TEXT_DOMAIN)} on={chip === 'all'} onClick={() => setChip('all')} />
+      <FilterChip count={String(countFor('importing'))} label={__('Importing', TEXT_DOMAIN)} on={chip === 'importing'} onClick={() => setChip('importing')} />
+      <FilterChip count={String(countFor('error'))} label={__('Failed', TEXT_DOMAIN)} on={chip === 'error'} onClick={() => setChip('error')} />
+      <FilterChip count={String(countFor('paused'))} label={__('Paused', TEXT_DOMAIN)} on={chip === 'paused'} onClick={() => setChip('paused')} />
+    </Fragment>
+  );
 
   return (
-    <div className="docsync-wp-folder-watches-page">
+    <Fragment>
       <CronHealthBanner health={workspace.cronHealth} />
-      <div className="docsync-wp-source-health-summary" aria-label={__('Folder watch health', 'brasth-document-sync-for-google-docs')}>
-        <div>
-          <strong className="docsync-wp-tabular">{watches.length}</strong>
-          <span>{__('Watches', 'brasth-document-sync-for-google-docs')}</span>
+      <section aria-label={__('Folder health', TEXT_DOMAIN)} className="dsd-card dsd-health dsd-health--row">
+        <div className="dsd-stats">
+          <div><div className="dsd-num dsd-stat__value">{formatCount(watchTotal, capped)}</div><div className="dsd-stat__label">{__('Watched folders', TEXT_DOMAIN)}</div></div>
+          <div><div className="dsd-num dsd-stat__value">{formatCount(summary?.documents.imported ?? 0, capped)}</div><div className="dsd-stat__label">{__('Docs imported', TEXT_DOMAIN)}</div></div>
+          <div><div className="dsd-num dsd-stat__value dsd-tone-syncing">{formatCount(summary?.documents.pending ?? 0, capped)}</div><div className="dsd-stat__label">{__('Importing', TEXT_DOMAIN)}</div></div>
+          <div><div className="dsd-num dsd-stat__value dsd-tone-error">{formatCount(summary?.documents.failed ?? 0, capped)}</div><div className="dsd-stat__label">{__('Failed', TEXT_DOMAIN)}</div></div>
         </div>
-        <div>
-          <strong className="docsync-wp-tabular">{watching}</strong>
-          <span>{__('Watching', 'brasth-document-sync-for-google-docs')}</span>
+        <div className="dsd-meta">
+          {allDrafts
+            ? __('New Docs in a watched folder become drafts automatically.', TEXT_DOMAIN)
+            : __('New Docs in a watched folder become posts automatically.', TEXT_DOMAIN)}{' '}
+          <button aria-expanded={helpOpen} className="dsd-link-button" onClick={() => setHelpOpen((open) => !open)} type="button">{__('How folders work', TEXT_DOMAIN)}</button>
         </div>
-        <div>
-          <strong className="docsync-wp-tabular">{workspace.folderWatches?.importing ?? 0}</strong>
-          <span>{__('Importing', 'brasth-document-sync-for-google-docs')}</span>
-        </div>
-        <div>
-          <strong className="docsync-wp-tabular">{attention}</strong>
-          <span>{__('Needs attention', 'brasth-document-sync-for-google-docs')}</span>
-        </div>
-      </div>
-      {watches.length > 0 ? (
-        <div className="docsync-wp-actions-row docsync-wp-folder-watches-page__toolbar">
-          <AdminButton disabled={busy} onClick={onCreateWatch} variant="primary">
-            {__('Watch another folder', 'brasth-document-sync-for-google-docs')}
-          </AdminButton>
-        </div>
+      </section>
+      {helpOpen ? (
+        <p className="dsd-help">{__('Each scan lists the Google Docs in the folder (and its subfolders when included) and creates a post for each new Doc with the folder\'s settings. Excluded Docs are skipped. Posts then sync like any other source.', TEXT_DOMAIN)}</p>
       ) : null}
-      {watches.length > 0 ? (
-        <div className="docsync-wp-source-filters docsync-wp-folder-watches-page__filters">
-          <input
-            aria-label={__('Search folder watches', 'brasth-document-sync-for-google-docs')}
-            className="docsync-wp-folder-watches-page__search"
-            disabled={busy}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            placeholder={__('Search folders or owners…', 'brasth-document-sync-for-google-docs')}
-            type="search"
-            value={search}
-          />
-          <select
-            aria-label={__('Filter by status', 'brasth-document-sync-for-google-docs')}
-            disabled={busy}
-            onChange={(event) => setStatusFilter(event.currentTarget.value)}
-            value={statusFilter}
-          >
-            {statusOptions.map((option) => (
-              <option key={option.value || 'all'} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <FolderWatchTable
+
+      {watches.length === 0 ? (
+        <section className="dsd-card dsd-folders-empty">
+          <p>{__('No Drive folders are watched yet. Watch a folder and every Google Doc in it becomes a post.', TEXT_DOMAIN)}</p>
+          <button className="dsd-btn dsd-btn--primary" disabled={busy} onClick={onCreateWatch} type="button">{__('Watch a folder', TEXT_DOMAIN)}</button>
+        </section>
+      ) : phone ? (
+        <Fragment>
+          <div aria-label={__('Filter folders', TEXT_DOMAIN)} className="dsd-chips-scroll" role="group">{chips}</div>
+          <FolderWatchPhoneList watches={visible} {...handlers} />
+        </Fragment>
+      ) : (
+        <section className="dsd-card">
+          <div className="dsd-toolbar">
+            <div aria-label={__('Filter folders', TEXT_DOMAIN)} className="dsd-toolbar__group" role="group">{chips}</div>
+            <SourceSearch label={__('Search folders', TEXT_DOMAIN)} onSearch={setSearch} placeholder={__('Search folders', TEXT_DOMAIN)} value={search} />
+          </div>
+          {visible.length > 0 ? (
+            <FolderWatchTable watches={visible} {...handlers} />
+          ) : (
+            <div className="dsd-table-note">{__('No folders match these filters.', TEXT_DOMAIN)}</div>
+          )}
+        </section>
+      )}
+
+      <FolderWatchStopDialog
         busy={busy}
-        onCreateWatch={onCreateWatch}
-        onEdit={onEdit}
-        onPause={onPause}
-        onRemove={onRemove}
-        onResume={onResume}
-        onScan={onScan}
-        watches={filteredWatches}
+        onCancel={() => setStopWatch(null)}
+        onStop={(watch, members) => {
+          // Parent action hook records the error notice and rethrows; keep dialog open for retry.
+          void onStop(watch, members)
+            .then(() => setStopWatch(null))
+            .catch(() => undefined);
+        }}
+        watch={stopWatch}
       />
-    </div>
+    </Fragment>
   );
 };

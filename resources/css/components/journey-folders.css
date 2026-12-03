@@ -1,0 +1,954 @@
+/*
+ * Folders list, folder detail, and phone folder detail.
+ * Tokens are the inline properties on Folders, Folder-Detail, and Phone-Folder.
+ * Scoped under .docsync-wp-daily or the portaled confirm dialog.
+ * Shared table, pill, chip, button, and shell rules stay in journey-sources.css
+ * and admin-shell.css. This file does not restyle those selectors globally.
+ * No universal box-sizing reset. The side tree column is 220px, as on the board.
+ */
+
+/* List: health sits in one row; stats stay the shared 30px figures. */
+.docsync-wp-daily .dsd-health.dsd-health--row {
+  align-items: baseline;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.docsync-wp-daily .dsd-health--row .dsd-stats {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.docsync-wp-daily a.dsd-failed-link,
+.docsync-wp-daily a.dsd-failed-link:hover {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.docsync-wp-daily .dsd-folders-empty {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+}
+
+.docsync-wp-daily .dsd-folders-empty p {
+  margin: 0;
+}
+
+/* Detail header: breadcrumb, 36px folder tile, inline property controls. */
+.docsync-wp-daily .dsd-folder-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-folder-detail__head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.docsync-wp-daily .dsd-folder-detail__identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-crumb {
+  align-items: center;
+  color: #646970;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-back {
+  font-weight: 600;
+}
+
+.docsync-wp-daily .dsd-crumb .dsd-back {
+  font-size: 12px;
+}
+
+.docsync-wp-daily .dsd-folder-detail__title {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-folder-detail__title h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.docsync-wp-daily .dsd-folder-detail__props,
+.docsync-wp-daily .dsd-props {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-folder-detail__props {
+  row-gap: 8px;
+}
+
+.docsync-wp-daily .dsd-link {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.docsync-wp-daily .dsd-prop {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #cfded9;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #17202a;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+  margin: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding-block: 0;
+  padding-inline: 10px 28px;
+  position: relative;
+}
+
+.docsync-wp-daily .dsd-prop > span {
+  color: #646970;
+  font-weight: 500;
+}
+
+.docsync-wp-daily .dsd-prop select {
+  cursor: pointer;
+  font: inherit;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.docsync-wp-daily .dsd-prop svg {
+  inset-inline-end: 9px;
+  margin-top: -6px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+}
+
+.docsync-wp-daily .dsd-prop:focus-within {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 3px #165dcc;
+}
+
+.docsync-wp-daily .dsd-prop:has(:disabled) {
+  background: #f6f7f7;
+  color: #646970;
+  cursor: default;
+}
+
+.docsync-wp-daily .dsd-prop--check {
+  gap: 8px;
+  padding-inline-end: 10px;
+}
+
+.docsync-wp-daily .dsd-prop--check input {
+  margin: 0;
+}
+
+.docsync-wp-daily .dsd-folder-detail__aside {
+  align-items: flex-end;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 22px;
+}
+
+.docsync-wp-daily .dsd-folder-detail__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.docsync-wp-daily .dsd-folder-detail__actions .dsd-btn {
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.docsync-wp-daily .dsd-folder-detail__actions .dsd-btn--primary {
+  box-shadow: none;
+}
+
+.docsync-wp-daily .dsd-btn--danger {
+  color: #b42318;
+}
+
+.docsync-wp-daily .dsd-btn--danger:hover {
+  background: #f8d7da;
+  border-color: #f1b9bd;
+  color: #b42318;
+}
+
+.docsync-wp-daily .dsd-folder-detail__timing {
+  color: #646970;
+  font-size: 12px;
+  margin: 0;
+}
+
+/* File tiles. Header tile is 36px; row tiles pass their own size inline. */
+.docsync-wp-daily .dsd-fi {
+  align-items: center;
+  border-radius: 4px;
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.docsync-wp-daily .dsd-folder-detail__title .dsd-fi--folder {
+  background: #e8f1ff;
+  color: #165dcc;
+  height: 36px;
+  width: 36px;
+}
+
+.docsync-wp-daily .dsd-fi--folder {
+  background: #e8f1ff;
+  color: #165dcc;
+}
+
+.docsync-wp-daily .dsd-fi--doc {
+  background: #e3f5f2;
+}
+
+.docsync-wp-daily .dsd-fi--error {
+  background: #f8d7da;
+}
+
+.docsync-wp-daily .dsd-fi--muted {
+  background: #f0f0f1;
+}
+
+/*
+ * Desktop folder detail: one card grid (220px tree / inventory), no gap.
+ * Nested inventory drops its own frame so the outer card is the single surface.
+ */
+.docsync-wp-daily .dsd-folder-grid {
+  display: grid;
+  gap: 0;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 560px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-folder-grid > .dsd-inv {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/*
+ * Hierarchy column from the detail board. The nav is 220px with a trailing rule.
+ * It only becomes the side column when it shares a grid with the inventory.
+ */
+.docsync-wp-daily .dsd-tree {
+  border-inline-end: 1px solid #e5edec;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 8px;
+  width: 220px;
+}
+
+.docsync-wp-daily .dsd-sh {
+  color: #646970;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  padding: 4px 10px 8px;
+  text-transform: uppercase;
+}
+
+.docsync-wp-daily .dsd-sh--row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.docsync-wp-daily .dsd-sh--views {
+  padding-top: 16px;
+}
+
+.docsync-wp-daily .dsd-sh__count {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.docsync-wp-daily .dsd-tr {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #17202a;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 10px;
+  text-align: start;
+  text-decoration: none;
+  width: 100%;
+}
+
+.docsync-wp-daily .dsd-tr:hover {
+  background: #f4faf8;
+  color: #17202a;
+}
+
+.docsync-wp-daily .dsd-tr.is-on,
+.docsync-wp-daily .dsd-tr[aria-current="true"] {
+  background: #e3f5f2;
+  color: #0c5a51;
+  font-weight: 600;
+}
+
+.docsync-wp-daily .dsd-tr:focus-visible {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 3px #165dcc;
+}
+
+.docsync-wp-daily .dsd-tr__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docsync-wp-daily .dsd-cnt {
+  color: #8c8f94;
+  font-size: 11px;
+  margin-inline-start: auto;
+}
+
+.docsync-wp-daily .dsd-tr.is-on .dsd-cnt,
+.docsync-wp-daily .dsd-tr[aria-current="true"] .dsd-cnt {
+  color: #0c5a51;
+}
+
+.docsync-wp-daily .dsd-tr--attention,
+.docsync-wp-daily .dsd-tr--attention .dsd-cnt {
+  color: #b42318;
+}
+
+.docsync-wp-daily .dsd-tr--excluded {
+  color: #646970;
+}
+
+/* Inventory card, path, compact search, and document table. */
+.docsync-wp-daily .dsd-inv {
+  background: #fff;
+  border: 1px solid #e5edec;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(23, 32, 42, .05), 0 8px 24px -16px rgba(18, 33, 58, .25);
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  min-width: 0;
+  position: relative;
+}
+
+.docsync-wp-daily .dsd-inv__bar {
+  align-items: center;
+  border-bottom: 1px solid #e5edec;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.docsync-wp-daily .dsd-path {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  font-size: 13px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.docsync-wp-daily .dsd-path__link,
+.docsync-wp-daily .dsd-path__current {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docsync-wp-daily .dsd-path__link {
+  color: #50575e;
+  cursor: pointer;
+}
+
+.docsync-wp-daily .dsd-path__link:hover {
+  color: #50575e;
+}
+
+.docsync-wp-daily .dsd-path__sep {
+  color: #a7aaad;
+  flex: none;
+}
+
+.docsync-wp-daily .dsd-path__count {
+  color: #646970;
+  flex: none;
+  font-size: 12px;
+  margin-inline-start: 6px;
+}
+
+.docsync-wp-daily .dsd-inv__tools {
+  align-items: center;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.docsync-wp-daily .dsd-search--small svg {
+  inset-inline-start: 10px;
+  left: auto;
+  top: 10px;
+}
+
+.docsync-wp-daily .dsd-search--small input.dsd-input {
+  max-width: 100%;
+  min-height: 34px;
+  padding-block: 0;
+  padding-inline: 32px 10px;
+  width: 200px;
+}
+
+.docsync-wp-daily .dsd-inv__error {
+  background: #f8d7da;
+  border: 1px solid #f1b9bd;
+  border-radius: 4px;
+  color: #b42318;
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+}
+
+.docsync-wp-daily .dsd-inv > .dsd-inv__error,
+.docsync-wp-daily .dsd-folder-detail > .dsd-inv__error {
+  margin: 0;
+}
+
+.docsync-wp-daily .dsd-inv__result {
+  color: #646970;
+  font-size: 12px;
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.docsync-wp-daily .dsd-m {
+  color: #646970;
+  font-size: 12px;
+}
+
+.docsync-wp-daily .dsd-edited {
+  color: #8a4b00;
+  font-weight: 600;
+}
+
+.docsync-wp-daily .dsd-outcome {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.docsync-wp-daily .dsd-ex {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.docsync-wp-daily .dsd-ex th {
+  background: #fbfcfc;
+  border-bottom: 1px solid #e5edec;
+  color: #646970;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  padding: 8px 12px;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.docsync-wp-daily .dsd-ex td {
+  border-bottom: 1px solid #eef3f1;
+  height: 46px;
+  padding: 0 12px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.docsync-wp-daily .dsd-ex tbody tr:hover td {
+  background: #f4faf8;
+}
+
+.docsync-wp-daily .dsd-ex tbody tr.sel td,
+.docsync-wp-daily .dsd-ex tbody tr.sel:hover td {
+  background: #e8f1ff;
+}
+
+.docsync-wp-daily .dsd-ex tbody tr.is-muted,
+.docsync-wp-daily .dsd-ex tbody tr.is-muted .dsd-nm {
+  color: #8c8f94;
+}
+
+.docsync-wp-daily .dsd-nm {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #17202a;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 600;
+  gap: 10px;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: start;
+  text-decoration: none;
+}
+
+.docsync-wp-daily a.dsd-nm:hover,
+.docsync-wp-daily button.dsd-nm:hover {
+  color: #17202a;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-nm .dsd-truncate,
+.docsync-wp-daily .dsd-post-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-ic {
+  height: 30px;
+  width: 30px;
+}
+
+.docsync-wp-daily .dsd-ex .dsd-menu {
+  inset-inline-end: 0;
+  right: auto;
+  top: 40px;
+}
+
+/* Selection bar. Desktop is centered in the inventory card; phone stretches inset 12px. */
+.docsync-wp-daily .dsd-selbar {
+  align-items: center;
+  background: #12213a;
+  border-radius: 4px;
+  bottom: 16px;
+  box-shadow: 0 12px 34px -8px rgba(18, 33, 58, .5);
+  color: #fff;
+  display: flex;
+  gap: 6px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  padding-block: 6px;
+  padding-inline: 14px 6px;
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.docsync-wp-daily .dsd-selbar__count {
+  font-weight: 600;
+  margin-inline-end: 8px;
+}
+
+.docsync-wp-daily .dsd-selbar__btn,
+.docsync-wp-daily .dsd-selbar__clear {
+  background: #1d3557;
+  border: 1px solid #1d3557;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0;
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.docsync-wp-daily .dsd-selbar__clear {
+  background: transparent;
+  border: 0;
+  color: rgba(255, 255, 255, .7);
+  font-size: 18px;
+  height: 30px;
+  padding: 0;
+  width: 30px;
+}
+
+.docsync-wp-daily .dsd-selbar__btn:disabled,
+.docsync-wp-daily .dsd-selbar__clear:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.docsync-wp-daily .dsd-selbar__btn:focus-visible,
+.docsync-wp-daily .dsd-selbar__clear:focus-visible {
+  box-shadow: 0 0 0 1px #12213a, 0 0 0 3px #fff;
+}
+
+/* Stop watching choices. The dialog is portaled outside .docsync-wp-daily. */
+.docsync-wp-confirm-dialog .dsd-stop-options {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.docsync-wp-confirm-dialog .dsd-stop-options legend {
+  color: #17202a;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 2px;
+  padding: 0;
+}
+
+.docsync-wp-confirm-dialog .dsd-stop-options label {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+
+.docsync-wp-confirm-dialog .dsd-stop-options label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.docsync-wp-confirm-dialog .dsd-stop-options strong {
+  font-size: 13px;
+}
+
+.docsync-wp-confirm-dialog .dsd-stop-options label > span > span {
+  color: #646970;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Phone detail. Shell fills the viewport under the admin bar; footer extends below for scroll. */
+@media (max-width: 782px) {
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--wp-admin--admin-bar--height, 46px));
+    overflow: visible;
+    position: relative;
+  }
+
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) .dsd-header {
+    flex: none;
+  }
+
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) .dsd-shell-footer {
+    box-sizing: border-box;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    width: 100%;
+  }
+
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) .dsd-page,
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) .dsd-page--selection {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .docsync-wp-daily-shell:has(.dsd-phone-folder) .dsd-page__inner {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder__content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder .dsd-folder-detail__identity {
+    gap: 6px;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder .dsd-back {
+    font-size: 13px;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder .dsd-folder-detail__title {
+    gap: 10px;
+  }
+
+  .docsync-wp-daily .dsd-phone-folder .dsd-folder-detail__title h1 {
+    font-size: 20px;
+    letter-spacing: normal;
+  }
+
+  .docsync-wp-daily .dsd-folder-detail__phone-actions {
+    display: flex;
+    gap: 8px;
+    position: relative;
+  }
+
+  .docsync-wp-daily .dsd-folder-detail__phone-actions > .dsd-btn {
+    flex: 1 1 0;
+  }
+
+  .docsync-wp-daily .dsd-folder-detail__phone-actions > .dsd-btn[aria-haspopup="menu"] {
+    flex: none;
+    padding: 0;
+    width: 44px;
+  }
+
+  .docsync-wp-daily .dsd-folder-detail__phone-actions .dsd-menu {
+    inset-inline-end: 0;
+    right: auto;
+    top: calc(100% + 4px);
+  }
+
+  .docsync-wp-daily .dsd-showing {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .docsync-wp-daily .dsd-showing__label {
+    font-weight: 600;
+  }
+
+  .docsync-wp-daily .dsd-showing__field {
+    display: block;
+    position: relative;
+  }
+
+  .docsync-wp-daily .dsd-showing__field select {
+    appearance: none;
+    background: #fff;
+    border: 1px solid #cfded9;
+    border-radius: 4px;
+    box-sizing: border-box;
+    color: #17202a;
+    font: inherit;
+    font-weight: 600;
+    margin: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding-block: 0;
+    padding-inline: 12px 40px;
+    width: 100%;
+  }
+
+  .docsync-wp-daily .dsd-showing__field svg {
+    inset-inline-end: 14px;
+    pointer-events: none;
+    position: absolute;
+    top: 14px;
+  }
+
+  .docsync-wp-daily .dsd-phone-inv {
+    overflow: hidden;
+  }
+
+  .docsync-wp-daily .dsd-phone-inv__head {
+    background: #fbfcfc;
+    color: #646970;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    padding: 8px 14px;
+    text-transform: uppercase;
+  }
+
+  .docsync-wp-daily .dsd-pi-row {
+    align-items: center;
+    background: #fff;
+    border: 0;
+    border-top: 1px solid #eef3f1;
+    box-sizing: border-box;
+    color: #17202a;
+    display: grid;
+    font: inherit;
+    gap: 12px;
+    margin: 0;
+    min-height: 56px;
+    padding: 6px 14px;
+    text-align: start;
+    width: 100%;
+  }
+
+  .docsync-wp-daily button.dsd-pi-row {
+    cursor: pointer;
+  }
+
+  .docsync-wp-daily .dsd-pi-row--folder {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .docsync-wp-daily .dsd-pi-row--doc {
+    grid-template-columns: 28px 32px minmax(0, 1fr) auto;
+  }
+
+  .docsync-wp-daily .dsd-pi-row.is-selected {
+    background: #e8f1ff;
+  }
+
+  .docsync-wp-daily .dsd-pi-row__main {
+    min-width: 0;
+  }
+
+  .docsync-wp-daily .dsd-pi-row__main strong {
+    display: block;
+    font-weight: 700;
+  }
+
+  .docsync-wp-daily .dsd-pi-check {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    margin: 0;
+  }
+
+  .docsync-wp-daily .dsd-pi-check input {
+    height: 20px;
+    margin: 0;
+    width: 20px;
+  }
+
+  /*
+   * The bar is a descendant of the scrolling content, so this anchor is that
+   * content's padding edge. The content's 90px bottom padding keeps the last
+   * row reachable above a 40px bar.
+   */
+  .docsync-wp-daily .dsd-selbar--phone {
+    left: 12px;
+    max-width: none;
+    right: 12px;
+    transform: none;
+  }
+
+  .docsync-wp-daily .dsd-selbar--phone .dsd-selbar__count {
+    flex: 1 1 auto;
+    margin-inline-end: 0;
+  }
+
+  .docsync-wp-daily .dsd-selbar--phone .dsd-selbar__btn {
+    border: 0;
+    font-size: 13px;
+    min-height: 40px;
+    padding: 0 12px;
+  }
+
+  .docsync-wp-daily .dsd-selbar--phone .dsd-selbar__clear {
+    color: rgba(255, 255, 255, .75);
+    font-size: 20px;
+    height: 40px;
+    width: 40px;
+  }
+
+  .docsync-wp-daily .dsd-health.dsd-health--row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .docsync-wp-daily .dsd-health--row .dsd-stats {
+    gap: 16px 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .docsync-wp-daily .dsd-pi-row--doc .dsd-pill {
+    max-width: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docsync-wp-daily .dsd-prop,
+  .docsync-wp-daily .dsd-selbar,
+  .docsync-wp-daily .dsd-tr,
+  .docsync-wp-daily .dsd-pi-row {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}
