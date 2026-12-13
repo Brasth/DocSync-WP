@@ -1,6 +1,17 @@
 # Project Changelog
 
-Last updated: 2026-12-03
+Last updated: 2026-12-13
+
+## 2026-12-13 - Release 1.2.0 and WordPress 7.2
+
+- set the version to 1.2.0 and `Tested up to` to 7.2
+- reran the add-content and daily-work suites, phpcs, ESLint and typecheck on PHP 8.3 and WordPress 7.2; plugin source passes `php -l` on PHP 8.1
+- the release carries everything merged since 1.1.5: add content, the redesigned Setup, the rebuilt Sources and Drive Folders, refreshed Settings, and PDF page progress
+
+Unresolved:
+
+- not exercised against a real Google account; Google responses in the suites are stubbed
+- not run on the declared minimum pair, PHP 8.1 with WordPress 6.4
 
 ## 2026-12-03 - Journey 3 daily work: Sources and Folders
 
