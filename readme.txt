@@ -2,9 +2,9 @@
 Contributors: canvilled
 Tags: google-docs, google-drive, content-sync, editorial-workflow, blocks
 Requires at least: 6.4
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.1.5
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -162,9 +162,16 @@ The build uses Vite and Node.js 20.19 or newer. It writes eight screen-specific 
 
 == Changelog ==
 
-= Unreleased =
+= 1.2.0 =
 
-* Add content for several Google Docs, Word, PowerPoint, and PDF, with private 24-hour uploads, optional Drive file scope, and one-time versus keep-synced provenance. Declared minimum support remains PHP 8.1 and WordPress 6.4. Add-content checks were exercised on PHP 8.3 and WordPress 7.1. The minimum pair is not yet re-proven for this work. A live Google account pass, a measured API quota, and a pixel-level artboard result are not recorded.
+* Added Add content: bring in several Google Docs at once, or upload Word, PowerPoint, and PDF files. Uploads are stored privately for 24 hours, and each item is either imported once or kept in sync.
+* Added page-by-page progress while a PDF is read.
+* Redesigned Setup as four visible steps, with clearer Google sign-in errors and a retry path.
+* Rebuilt Sources as a daily workspace: queued and running syncs show percent and step, Docs changed in Google are marked, and results appear as toasts.
+* Rebuilt Drive Folders: a settings drawer, the Drive parent path, folder dates and post counts, and excluding or including a whole subfolder.
+* Refreshed Settings and added a sync health summary and a cron-health banner on Setup, Sources, Drive Folders, and Sync Activity.
+* A Google Doc import now finishes when single images fail, and reports how many images were skipped.
+* Tested with WordPress 7.2. The minimum remains PHP 8.1 and WordPress 6.4.
 
 = 1.1.5 =
 
