@@ -83,9 +83,10 @@ final class PdfConverter {
 	 * @param string              $session_id Session ID.
 	 * @param array<string,mixed> $file       Session file record (fileId, originalName, originalKey, sha256, assetIndex).
 	 * @param array<string,mixed> $options    Normalized options; uses pdf.pages and pdf.renderMode.
+	 * @param callable|null       $on_progress Called after each page is read with pages done and pages total.
 	 * @return array{document:CanonicalDocument,googleFileId:string,googleTemporaries:array<int,string>,pageCount:int}|WP_Error
 	 */
-	public function convert( int $user_id, string $session_id, array $file, array $options ): array|WP_Error {
+	public function convert( int $user_id, string $session_id, array $file, array $options, ?callable $on_progress = null ): array|WP_Error {
 		unset( $user_id );
 
 		if ( ! class_exists( self::PARSER_CLASS ) ) {
@@ -147,8 +148,14 @@ final class PdfConverter {
 
 		$analyzed = array();
 
+		$total = count( $selected );
+
 		foreach ( $selected as $number ) {
 			$analyzed[ $number ] = $this->analyzePage( $pages[ $number - 1 ] );
+
+			if ( null !== $on_progress ) {
+				$on_progress( count( $analyzed ), $total );
+			}
 		}
 
 		if ( $this->state['chars'] < self::MIN_DOCUMENT_CHARS ) {

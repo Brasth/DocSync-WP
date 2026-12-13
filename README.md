@@ -207,7 +207,7 @@ docker exec -w /var/www/html/wp-content/plugins/brasth-document-sync-for-google-
 docker exec -w /var/www/html/wp-content/plugins/brasth-document-sync-for-google-docs docsync-wp-devcontainer-wordpress-1 node scripts/test-journey-3-ui.mjs
 ```
 
-Journey 2 `--ui-only` runs the 22 UI checks and skips PHP. The default Journey 2 run covers 146 PHP import + 157 mock Google + matching 233/235 + 22 UI/crop 0. Journey 3 `test-journey-3.mjs` covers 183 PHP contract checks plus 7 API helper checks (`--api-only` skips PHP). Journey 3 `test-journey-3-ui.mjs` covers 27 production UI/hook cases across Sources and inventory modules by default; `--sources-only` runs 22 Sources cases and is not full acceptance. All 8 Vite build modes exit 0.
+Journey 2 `--ui-only` runs the 22 UI checks and skips PHP. The default Journey 2 run covers 151 PHP import + 157 mock Google + matching 233/235 + 22 UI/crop 0. Journey 3 `test-journey-3.mjs` covers 183 PHP contract checks plus 7 API helper checks (`--api-only` skips PHP). Journey 3 `test-journey-3-ui.mjs` covers 27 production UI/hook cases across Sources and inventory modules by default; `--sources-only` runs 22 Sources cases and is not full acceptance. All 8 Vite build modes exit 0.
 
 Test-only browser fixture generators `scripts/build-journey-3-source-fixtures.mjs` and `scripts/build-journey-3-folder-fixtures.mjs` also run in that Docker Linux `node_modules` environment. They bundle real production components and CSS into eleven isolated boards (seven Sources HTML boards plus four Folders HTML boards) under the Journey 3 plan visual-fixtures directory, block network mutations, and do not write production fake values into the plugin package.
 
