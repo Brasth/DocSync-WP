@@ -906,6 +906,30 @@ final class ImportService {
 			return true;
 		};
 
+		// Page counts are written at most once a second; each write rewrites the whole session.
+		$last_report = 0.0;
+		$on_pages    = function ( int $done, int $total ) use ( $session_id, $file_id, $generation, &$last_report ): void {
+			$now = microtime( true );
+
+			if ( $done < $total && $now - $last_report < 1.0 ) {
+				return;
+			}
+
+			$last_report = $now;
+
+			$this->updateFile(
+				$session_id,
+				$file_id,
+				function ( array $current ) use ( $generation, $done, $total ): array {
+					if ( absint( $current['conversionGeneration'] ?? 0 ) === $generation && self::STATUS_CONVERTING === $current['status'] ) {
+						$current['conversionProgress'] = $this->progress( 'extracting', $done, $total );
+					}
+
+					return $current;
+				}
+			);
+		};
+
 		switch ( $file['format'] ) {
 			case UploadValidator::FORMAT_DOCX:
 				$result = $this->docx->convert( $owner, $session_id, $file, $file['options'], $callback );
@@ -914,7 +938,7 @@ final class ImportService {
 				$result = $this->deck->convert( $owner, $session_id, $file, $file['options'], $callback );
 				break;
 			default:
-				$result = $this->pdf->convert( $owner, $session_id, $file, $file['options'] );
+				$result = $this->pdf->convert( $owner, $session_id, $file, $file['options'], $on_pages );
 				break;
 		}
 
